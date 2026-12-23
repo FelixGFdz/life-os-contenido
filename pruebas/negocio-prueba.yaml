@@ -1,0 +1,6 @@
+# Negocio inventado, solo para las pruebas.
+nombre: "Panadería de Prueba"
+persona: "Alex"
+lugar: "Villaejemplo"
+publico: "Vecinos que compran pan a diario"
+palabrasVetadas: ["IA", "automatiza*"]

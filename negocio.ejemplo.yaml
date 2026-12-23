@@ -1,0 +1,27 @@
+# Copia este archivo como negocio.yaml (lo hace «npm run preparar») y cambia los valores.
+# negocio.yaml es tuyo: no se sube a GitHub.
+
+nombre: "Taller de Ejemplo"          # Cómo se llama tu negocio
+persona: "Alex"                      # Quién firma los correos y aprueba el contenido
+lugar: "España"                      # Tu zona
+publico: "Dueños de pequeños negocios que lo llevan casi todo ellos y miran el móvil a ratos"
+tono: "Castellano de España, de tú, claro y sin frases de vendedor."
+
+web: ""                              # https://tu-web.com
+privacidad: ""                       # https://tu-web.com/privacidad
+responsable: ""                      # Titular legal para el aviso de los formularios
+
+# De dónde salen las novedades oficiales que busca el investigador.
+fuentesOficiales: "BOE, Agencia Tributaria, Seguridad Social y cámaras de comercio"
+
+# Palabras que no quieres en el gancho ni en los primeros segundos. Con * al final valen todas las terminaciones.
+palabrasVetadas: []
+
+# Lo que garantizas de verdad. Si lo dejas vacío, los correos no hablan de garantía.
+garantia: ""
+
+# Dónde está cada cosa. Vacío = en tu carpeta de usuario, con el nombre de siempre.
+carpetas:
+  contenido: ""                      # Vídeos y carruseles. Por ejemplo "D:/Mi-Contenido"
+  forge: ""                          # Forge Studio Pro (se compra aparte)
+  flick: ""                          # Flick Faceless, opcional (se compra aparte)

@@ -1,0 +1,23 @@
+node_modules/
+dist/
+.registros/
+.cache/
+test-results/
+
+# Lo tuyo: tu negocio, tus notas y tus claves no se suben nunca
+negocio.yaml
+publico.md
+boveda/
+.env
+.env.*
+*.key
+*.pem
+
+*.log
+*.mp4
+*.mov
+*.wav
+*.mp3
+pruebas/material/
+docs/fotos/
+fallo.png
