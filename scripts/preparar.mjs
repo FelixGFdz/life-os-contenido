@@ -14,4 +14,4 @@ di(Number(process.versions.node.split(".")[0]) >= 24, `Node ${process.versions.n
 di(existsSync(claude), "Claude Code", `No está en ${claude}. Instálalo, o di dónde está con la variable LIFEOS_CLAUDE_EXE`);
 di(hay("ffmpeg", ["-version"]), "FFmpeg", "winget install Gyan.FFmpeg");
 di(hay("yt-dlp", ["--version"]), "yt-dlp (para medir a la competencia)", "winget install yt-dlp.yt-dlp");
-console.log("\nForge Studio Pro y Flick Faceless se compran aparte. Di en negocio.yaml dónde los tienes; Conexiones te dice si la app los encuentra.");
+console.log("\nForge Studio Pro (https://forge.lafragua.dev/comprar/) y Flick Faceless (https://jeffzambrano.com/es/faceless-reels/#pricing) se compran aparte. Di en negocio.yaml dónde los tienes; Conexiones te dice si la app los encuentra.");

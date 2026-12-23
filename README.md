@@ -12,13 +12,21 @@ Hecha por Félix García para la comunidad de Imperio Agéntico, a partir del es
 |---|---|---|
 | Windows 11 y [Node 24](https://nodejs.org) | Abrir la app | Sí |
 | [Claude Code](https://claude.com/claude-code) con tu plan | Los agentes | Sí |
-| **Forge Studio Pro**, de Carlos Domínguez | Fabricar vídeos y carruseles, y transcribir | Para producir. **Se compra aparte** |
-| **Flick Faceless**, de Jeff Zambrano | Más reels sin cara y mejor voz de prueba | No. **Se compra aparte** |
+| **Forge Studio Pro**, de Carlos Domínguez | Fabricar vídeos y carruseles, y transcribir | Para producir. **[Cómpralo en su web](https://forge.lafragua.dev/comprar/)** |
+| **Flick Faceless**, de Jeff Zambrano | Más reels sin cara y mejor voz de prueba | No. **[Cómpralo en su web](https://jeffzambrano.com/es/faceless-reels/#pricing)** |
 | FFmpeg | Cortar y mezclar | Para producir |
 | yt-dlp | Medir cuentas de TikTok y YouTube | No |
 | Zernio, Upload-Post, MailerLite | Publicar y enviar correos | No |
 
 Este repositorio **no incluye** Forge, Flick ni ningún archivo suyo. La app usa los que tú tengas instalados, con tu licencia.
+
+## Los dos complementos que la hacen potente
+
+**[Forge Studio Pro](https://forge.lafragua.dev/comprar/), de Carlos Domínguez.** Es el estudio que fabrica las piezas: reels, carruseles, vídeos explicativos, presentaciones y edición de tus grabaciones, con tu marca y tu voz. Sin él, la app planifica y escribe, pero no produce. Si eres del Club Anual de [Imperio Agéntico](https://www.skool.com/imperio), no lo compres sin mirar antes [si ya lo tienes incluido](https://forge.lafragua.dev/).
+
+**[Flick Faceless](https://jeffzambrano.com/es/faceless-reels/#pricing), de Jeff Zambrano.** Reels sin salir en cámara, con cientos de estilos, hechos en tu ordenador. Si lo tienes instalado, la app añade un apartado para usarlo y su voz de prueba. Probado con la versión 2.0. Mira en su web qué incluye cada nivel y qué ordenador pide.
+
+Los precios y las condiciones los ponen ellos.
 
 ## Instalarla con Claude Code
 

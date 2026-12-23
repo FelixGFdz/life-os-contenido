@@ -76,7 +76,7 @@ export interface Recurso { id: string; palabra: string; nombre: string; problema
 
 export interface Agente { id: string; nombre: string; papel: string; entrada: string; salida: string; grupo: "Nuestros" | "Forge"; lanzable: boolean; ultima?: Trabajo; campos: CampoFormulario[] }
 export interface Sesion { id: string; herramienta: "Claude" | "Codex"; nombre: string; carpeta: string; estado: "trabajando" | "te espera" | "lista" | "terminada" | "sin señal"; desde: string; motivo: string }
-export interface Conexion { id: string; nombre: string; para: string; estado: "conectado" | "falta" | "sin comprobar" | "error"; detalle: string; como: string[]; gasta: string }
+export interface Conexion { id: string; nombre: string; para: string; estado: "conectado" | "falta" | "sin comprobar" | "error"; detalle: string; como: string[]; gasta: string; tienda?: { texto: string; url: string } }
 
 /** A qué lleva cada pieza: lo que vendes o quieres conseguir. */
 export interface Objetivo { id: string; nombre: string; oferta: string; precio: string; publico: string; problema: string; peticion: string; palabra: string; enlace: string; peso: number; activo: boolean; nota: string }
