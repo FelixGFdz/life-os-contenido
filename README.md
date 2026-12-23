@@ -24,7 +24,7 @@ Este repositorio **no incluye** Forge, Flick ni ningún archivo suyo. La app usa
 
 **[Forge Studio Pro](https://forge.lafragua.dev/comprar/), de Carlos Domínguez.** Es el estudio que fabrica las piezas: reels, carruseles, vídeos explicativos, presentaciones y edición de tus grabaciones, con tu marca y tu voz. Sin él, la app planifica y escribe, pero no produce. Si eres del Club Anual de [Imperio Agéntico](https://www.skool.com/imperio), no lo compres sin mirar antes [si ya lo tienes incluido](https://forge.lafragua.dev/).
 
-**[Flick Faceless](https://jeffzambrano.com/es/faceless-reels/#pricing), de Jeff Zambrano.** Reels sin salir en cámara, con cientos de estilos, hechos en tu ordenador. Si lo tienes instalado, la app añade un apartado para usarlo y su voz de prueba. Probado con la versión 2.0. Mira en su web qué incluye cada nivel y qué ordenador pide.
+**[Flick Faceless](https://jeffzambrano.com/es/faceless-reels/#pricing), de Jeff Zambrano.** Reels sin salir en cámara, hechos en tu ordenador. La versión 2.0.0 trae 288 estilos: 207 van sin tarjeta gráfica y 81 la usan. Si lo tienes instalado, la app añade un apartado para usarlo y su voz de prueba. Los que usan gráfica aparecen al marcar «Tengo tarjeta gráfica»; esos no los he podido probar. Mira en su web qué incluye cada nivel y qué ordenador pide.
 
 Los precios y las condiciones los ponen ellos.
 

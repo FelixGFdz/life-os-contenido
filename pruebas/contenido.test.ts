@@ -44,7 +44,7 @@ describe("Forge y Flick", () => {
   it("lo confirmado no se corrige por detrás", async () => { registrar("ya", async () => [clip]); const t = encolar({ tipo: "forge", nombre: "hecho", ejecutor: "ya", carpeta: R.proyectos }); while (trabajo(t.id).estado !== "terminado") await new Promise((r) => setTimeout(r, 20)); confirmada(); expect(() => corregir(t.id, "más grande")).toThrow(/confirmada/); });
   it("pide lo que falta", () => { expect(() => producir("carrusel", {})).toThrow(/Falta/); expect(() => producir("nada", {})).toThrow(/no existe/); });
   it("resume las quejas repetidas de Flick", () => { const t = resumirRegistro("Midiendo\n  1.00 s · nota pisa rótulo\n  1.02 s · nota pisa rótulo\n  1.05 s · nota pisa rótulo"); expect(t).toBe("Midiendo\nnota pisa rótulo: de 1.00 a 1.05 s (3 fotogramas)"); });
-  it("no ofrece estilos que este PC no puede hacer", () => { const g = catalogo().find((x) => x.grafica); expect(catalogo()).toHaveLength(2); expect(() => fabricar({ estilo: g!.num, tema: "x" })).toThrow(/tarjeta gráfica/); });
+  it("no lanza un estilo que usa gráfica sin que se confirme que la hay", () => { const g = catalogo().find((x) => x.grafica); expect(catalogo()).toHaveLength(2); expect(() => fabricar({ estilo: g!.num, tema: "x" })).toThrow(/tarjeta gráfica/); });
 });
 describe("momentos", () => {
   it("el clip se guarda por sus segundos", () => { expect(deClave(claveMomento("g-1", { inicio: 1.5, fin: 30.25 }))).toEqual({ grabacion: "g-1", inicio: 1.5, fin: 30.25 }); expect(() => deClave("g#3")).toThrow(); });

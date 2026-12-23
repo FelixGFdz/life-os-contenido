@@ -70,9 +70,9 @@ registrar("flick", async (c) => {
   if (rv.codigo !== 0) c.log("El Ojo o el Oído piden mirarlo a mano antes de usarlo.");
   const po = await portadaDe(c, final); return [final, ...(po ? [po] : []), inf];
 });
-export function fabricar(d: { estilo: number; tema: string; nota?: string; pieza?: string }) {
+export function fabricar(d: { estilo: number; tema: string; grafica?: boolean; nota?: string; pieza?: string }) {
   const e = catalogo().find((x) => x.num === Number(d.estilo)); if (!e) throw new Malo("Ese estilo no existe");
-  if (e.grafica) throw new Malo("Ese estilo necesita una tarjeta gráfica que este PC no tiene"); if (!d.tema?.trim()) throw new Malo("Di de qué va el reel");
+  if (e.grafica && d.grafica !== true) throw new Malo("Ese estilo usa la tarjeta gráfica. Marca «Tengo tarjeta gráfica» en Flick si tu ordenador la tiene"); if (!d.tema?.trim()) throw new Malo("Di de qué va el reel");
   let carpeta = join(R.proyectos, `${dia()}-flick-${e.num}-${slug(d.tema).slice(0, 36)}`); for (let i = 2, b = carpeta; existsSync(carpeta); i++) carpeta = `${b}-${i}`; mkdirSync(carpeta, { recursive: true });
   return encolar({ tipo: "flick", nombre: `Flick ${e.num}: ${d.tema.slice(0, 60)}`, ejecutor: "flick", carpeta, datos: { estilo: e.num, tema: d.tema, nota: d.nota ?? "" }, pieza: d.pieza ?? "" });
 }
