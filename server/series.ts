@@ -144,6 +144,7 @@ export function alTerminarTrabajo(t: Trabajo) {
   if (!t.pieza || !existe("piezas", t.pieza)) return;
   const p = pieza(t.pieza); if (p.estado !== "en produccion" || p.trabajo !== t.id) return; // descartada, cerrada o con otro trabajo: no se toca
   if (t.estado !== "terminado") { guardarPieza({ ...p, estado: p.archivo && existsSync(p.archivo) ? "por aprobar" : "borrador", notas: [...p.notas, t.estado === "cancelado" ? "Producción cancelada" : `Producción fallida: ${t.error}`] }); return; }
+  p.notas = p.notas.filter((x) => !/^Producción (fallida|cancelada)/.test(x)); // ya ha salido: el fallo anterior no confunde
   // El resultado se guarda en la carpeta de la serie: r1/A, c1/A…
   // Si ya había un vídeo, el nuevo va a su propia carpeta: el anterior se conserva y se puede volver a él.
   const antes = versionesDe(p), base = join(carpetaSerie(p.serie), p.codigo.toLowerCase(), p.variante), d = antes.length ? join(base, `v${antes.length + 1}`) : base, copia = (f: string) => { const o = join(d, basename(f)); mkdirSync(d, { recursive: true }); if (o !== f) copyFileSync(f, o); return o; };

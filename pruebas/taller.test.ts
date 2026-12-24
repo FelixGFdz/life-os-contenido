@@ -8,7 +8,7 @@ import { R } from "../server/config.ts";
 import { guardar, leer } from "../server/boveda.ts";
 import { crearDeEleccion, guardarPieza, guardarSerie, nuevaPieza, pieza, piezas, serie } from "../server/series.ts";
 import { alTerminarTrabajo, cambiarPieza } from "../server/series.ts";
-import { cuandoAcabe, registrar, trabajo, trabajos, encolar } from "../server/trabajos.ts";
+import { resumenError, cuandoAcabe, registrar, trabajo, trabajos, encolar } from "../server/trabajos.ts";
 import { guardarGuion, lanzar } from "../server/agentes.ts";
 import { detallesQueQuedan, soloErrores } from "../server/forge.ts";
 import { despublicar, metricasAMano, publicadaAMano, resultados } from "../server/publicar.ts";
@@ -95,6 +95,7 @@ describe("el informe de Forge", () => {
   it("el error llega a quien lo arregla aunque haya cien avisos", () => { const x = soloErrores(inf); expect(x).toContain("t=5.24"); expect(x).toContain("Give each block"); expect(x).not.toContain("canvas_overflow"); expect(x).not.toContain("Move the text"); });
   it("solo sigue adelante si lo que queda son textos que se pisan", () => { expect(detallesQueQuedan(inf)).toEqual([5.24]); expect(detallesQueQuedan(inf.replace("  ◇ 0 errors", "  ✗ ReferenceError"))).toEqual([]); expect(detallesQueQuedan("Lint\n  ✗ falta el audio")).toEqual([]); });
 });
+describe("un fallo ya resuelto", () => { it("dice qué pasa y no se queda en la ficha", () => { expect(resumenError("Layout\n  ✗ t=5.2s content_overlap A\n◇  Check failed")).toBe("Forge no da por bueno el montaje. t=5.2s content_overlap A"); const p = nuevaEnTaller({ tema: "Falló y salió", desde: "archivo", archivo: clip }); guardarPieza({ ...pieza(p.id), estado: "en produccion", trabajo: "t-ok", notas: ["Producción fallida: x", "Mía"] }); alTerminarTrabajo({ id: "t-ok", pieza: p.id, estado: "terminado", salidas: [clip], datos: {}, carpeta: "", nombre: "x", tipo: "forge", terminado: "" } as unknown as Trabajo); expect(pieza(p.id).notas).toEqual(["Mía"]); }); });
 describe("el texto del post", () => {
   it("el que deja Forge en un carrusel llega a la pieza, sin pisar el tuyo", async () => { registrar("forge-cap", async (c) => { mkdirSync(join(c.t.carpeta, "slides"), { recursive: true }); const f = join(c.t.carpeta, "slides", "slide-01.png"); writeFileSync(f, "x"); writeFileSync(join(c.t.carpeta, "caption.txt"), "Texto de Forge"); return [f]; }); const uno = async (texto: string) => { const p = nuevaEnTaller({ tema: "Cap", formato: "carrusel" }), d = join(R.proyectos, `cap-${p.id}`); mkdirSync(d); const t = encolar({ tipo: "forge", nombre: "c", ejecutor: "forge-cap", carpeta: d, pieza: p.id }); guardarPieza({ ...p, texto, estado: "en produccion", trabajo: t.id }); await quieto(); return pieza(p.id); }; expect((await uno("")).texto).toBe("Texto de Forge"); const q = await uno("El mío"); expect(q.texto).toBe("El mío"); expect(q.textos).toEqual(["Texto de Forge"]); });
 });

@@ -120,6 +120,7 @@ function contexto(id: string): Contexto {
 export function resumenError(s: string) {
   const l = limpiar(s).split("\n").map((x) => x.trim()).filter(Boolean);
   const util = l.filter((x) => /error|falta|not found|no encontrad|inválid|invalid|cannot|failed|falló/i.test(x) && !/^at /.test(x));
+  if (/Check failed$/.test(util.at(-1) ?? "")) return `Forge no da por bueno el montaje. ${(l.filter((x) => x.startsWith("✗")).at(-1) ?? "").replace(/^✗\s*/, "")}`.trim().slice(0, 400);
   return (util.at(-1) ?? l.at(-1) ?? "").slice(0, 400);
 }
 
