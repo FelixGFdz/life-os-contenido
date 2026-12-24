@@ -4,7 +4,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright";
 import { R } from "../server/config.ts";
-import { abrirBanco, pantallas, puertas, recorrido, ventas } from "./recorrido.ts";
+import { abrirBanco, enTaller, pantallas, puertas, recorrido, semana, ventas } from "./recorrido.ts";
 
 const orden = (cmd: string, args: string[]) => new Promise<{ c: number; s: string }>((ok) => { const h = spawn(cmd, args, { windowsHide: true }); let s = ""; h.stdout.on("data", (d) => (s += d)); h.stderr.on("data", (d) => (s += d)); h.on("error", () => ok({ c: 1, s: `no encuentro ${cmd}` })); h.on("close", (c) => ok({ c: c ?? 1, s })); });
 const bien = async (que: string, p: Promise<{ c: number; s: string }>) => { const r = await p; if (r.c) throw new Error(`${que}: ${r.s.trim().slice(-500)}`); return r.s; };
@@ -19,8 +19,9 @@ try {
   if (existsSync(join(R.forge, "node_modules", "tsx"))) {
     await punto("Recorrido entero en el navegador, con Whisper y Forge", async () => { const p: string[] = []; await recorrido(b, br, (s) => p.push(s)); return p.join(" → "); });
     await punto("De la pieza a la venta: foco, embudo, canales y correo", async () => { const p: string[] = []; await ventas(b, br, (s) => p.push(s)); return p.join(" → "); });
+    await punto("Una pieza en el Taller, con cambios de opinión", async () => { const p: string[] = []; await enTaller(b, br, (s) => p.push(s)); await semana(b, br, (s) => p.push(s)); return p.join(" → "); });
     await punto("Nada de pago ni publicado sin confirmación", async () => { await puertas(b); return "rechazado también por la API"; });
-  } else { saltados = 3; console.log(`· Sin comprobar: el recorrido, la venta y las confirmaciones necesitan Forge Studio Pro, que no está en ${R.forge}`); }
+  } else { saltados = 4; console.log(`· Sin comprobar: el recorrido, el Taller, la venta y las confirmaciones necesitan Forge Studio Pro, que no está en ${R.forge}`); }
   await punto("Los apartados abren a 1440 y a 390 px", async () => `${await pantallas(b, br)} pantallas, en claro y en oscuro, sin errores ni desbordes`);
 } finally { await br.close(); b.cerrar(); }
 if (existsSync(".git")) await punto("No se sube nada privado", async () => {

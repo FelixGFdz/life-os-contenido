@@ -2,39 +2,78 @@
 
 Se abre con el acceso directo **Life OS** del escritorio. La app queda trabajando en segundo plano aunque cierres la ventana.
 
+## El menú
+
+| Entrada | Para qué | Dentro |
+|---|---|---|
+| **Hoy** | Lo que te espera | Hoy, Proyectos |
+| **Ideas** | De dónde sale lo que cuentas | Ideas y competencia, Tus grabaciones |
+| **Taller** | Hacer las piezas, de la idea a la publicación | Piezas, La semana, Series, Guiones |
+| **Calendario** | Qué sale y cuándo | Mes, Por publicar |
+| **Resultados** | Qué funcionó y qué repetir | |
+| **Ventas** | De la pieza al cliente | Embudo, Recursos, Otros canales, Correo |
+| **Ajustes** | Lo que hay detrás | Conexiones, Agentes, Forge suelto, Flick, Archivos y marca |
+
+## Una pieza, de principio a fin
+
+**Taller → Pieza nueva.** Di qué tienes: una idea, tu guion, un vídeo hecho, o apúntala para otro día. Cada pieza tiene su ficha y pasa por estos pasos:
+
+1. **Idea.** Tema, qué no puede faltar, duración y objetivo.
+2. **Guion.** Lo escribe el guionista o lo traes tú. Puedes elegir otro gancho, retocarlo, pedir cambios, deshacer, leerlo a cámara o crear una variante con otro gancho.
+3. **Nota del revisor.** Marca los arreglos que quieres y el guionista los aplica. Si no estás de acuerdo con el revisor, «Usarlo así».
+4. **Método.** Animación con tu marca, un estilo de Flick, diapositivas, grabarte tú, vídeo con IA de pago o traer el archivo. Cada uno con su ejemplo, su coste, su tiempo y sus opciones de voz y estilo. El guion aprobado llega tal cual a la animación y a Flick.
+5. **Vídeo.** Ves por qué fase va. Si falla, dice por qué y puedes repetir o cambiar de método.
+6. **Revisión.** Apruebas, corriges solo una parte o pruebas otro método. Las versiones anteriores se conservan.
+7. **Publicar.** Texto, red, día y hora. Con Zernio o Upload-Post sale sola; sin ellos, la publicas con el móvil, pulsas «La he publicado yo» y apuntas las cifras.
+
+La franja de color dice siempre quién tiene la pieza: amarilla, te toca a ti; azul, alguien está trabajando; roja, algo ha fallado. A la derecha, **Quién ha hecho qué**: qué recibió cada uno y qué dejó.
+
+Al crearla puedes elegir que **siga sola**: si el revisor aprueba el guion, se hace el vídeo con el método que hayas dejado puesto. Solo con métodos de 0 €.
+
+Los carruseles y lo que va «sin guion» se saltan los pasos 2 y 3.
+
+## Las voces
+
+| Voz | Coste | Qué necesita |
+|---|---|---|
+| Local de prueba | 0 € | Flick instalado. Si no está, se usa la de Windows |
+| La de Windows | 0 € | Nada. Suena más robótica |
+| Mi voz grabada | 0 € | Un audio tuyo leyendo el guion en orden. Solo en la animación con tu marca y en el explicativo |
+| La de Forge | Créditos | ElevenLabs. Será tu voz clonada |
+
+Los estilos de Flick usan siempre su propia voz.
+
 ## Tu semana
 
-1. **Competencia → Leer cuentas** y después **Sacar ideas**. También **Buscar novedades** oficiales.
-2. Si has grabado algo, súbelo en **Momentos** y pulsa **Buscar momentos**.
-3. **Contenido → Selector → Preparar una semana.** El estratega propone; tú eliges ángulo, nivel y variantes, y aceptas.
-4. **Contenido → Biblioteca → Producir.** El productor reparte los encargos en Forge, todos a 0 €.
-5. Cuando aparezcan en **Hoy**, mira cada pieza y apruébala, o pide que se corrija solo una parte.
-6. **Proponer fechas**, revisa y confirma día y hora.
-7. **Programar en la red.** Es lo único que publica, y siempre pregunta antes.
-8. A la semana, **Resultados**: qué repetir. El estratega lo tiene en cuenta en la siguiente.
+1. **Ideas.** Apunta las tuyas, saca de la competencia o cuenta una visita en «La calle».
+2. Si has grabado algo, súbelo en **Tus grabaciones** y busca momentos.
+3. **Taller → La semana → Preparar una semana.** El estratega propone; tú eliges ángulo, nivel, variantes y hasta dónde sigue sola: solo los guiones, también los vídeos, o nada.
+4. **Taller.** Atiende lo que esté en «Te toca a ti».
+5. **Calendario.** Pon fecha a lo que no la tenga.
+6. A la semana, **Resultados → Hacer otra así**.
 
 ## Qué hace cada estado
 
 | Estado | Significa | Quién lo cambia |
 |---|---|---|
-| Borrador | Falta fabricarla | La app |
+| Borrador | Falta el guion o el vídeo | La app |
 | En producción | Forge o Flick están en ello | La app |
 | Por aprobar | Lista para que la mires | La app |
 | Aprobada | Te vale | Tú |
 | Confirmada | Tiene día, hora, texto y destino | Tú |
 | Programada | Está en Zernio o en Upload-Post | Tú |
-| Publicada | Ha salido | La red, o tú si lo compruebas |
+| Publicada | Ha salido | La red, o tú |
 
-Si cambias el texto o el archivo de una pieza aprobada, vuelve a «por aprobar».
+Si cambias el vídeo o el gancho de una pieza aprobada, hay que aprobarla otra vez. Si cambias el texto o la hora, solo confirmarla.
 
 ## Embudo, canales y correo
 
-1. **Embudo → Objetivos y foco.** Di qué empujas ahora y hasta cuándo. Cambia lo que proponen el estratega, el redactor y las peticiones. Al pasar la fecha vuelve el reparto normal.
+1. **Ventas → Embudo → Objetivos y foco.** Di qué empujas ahora y hasta cuándo. Cambia lo que proponen el estratega, el redactor y las peticiones. Al pasar la fecha vuelve el reparto normal.
 2. **Embudo → Oportunidad.** Apunta a quien te escriba y qué pieza le trajo. Así sabes qué contenido vende. Se queda en este ordenador.
 3. **Embudo → Responder.** Pega un comentario o un mensaje y te prepara la respuesta. La envías tú.
-4. **Canales.** De una pieza salen los textos de LinkedIn, Google, la web y Facebook. Los apruebas, los publicas tú y pegas el enlace.
-5. **Competencia → La calle.** Al salir de una visita, graba qué te han dicho. Salen ideas sin nombres.
-6. **Captación → Hacer la página.** Página del recurso, con su casilla de consentimiento, lista para subir a tu web.
+4. **Otros canales.** De una pieza salen los textos de LinkedIn, Google, la web y Facebook. Los apruebas, los publicas tú y pegas el enlace.
+5. **Ideas → La calle.** Al salir de una visita, graba qué te han dicho. Salen ideas sin nombres.
+6. **Recursos.** Al aprobar uno: haces la página, guardas su enlace, llevas sus correos a una secuencia y creas la pieza que lo pide.
 7. **Correo → Secuencias.** Quien entra en el grupo recibe los correos solo. Orden: escribir, leer, aprobar, activar.
 8. **Correo → Correo semanal.** Elige objetivo, lee, aprueba, elige el grupo y prográmalo.
 
@@ -77,6 +116,8 @@ También `decision` y `tarea`, con la misma forma.
 ## Si algo falla
 
 - **No abre:** mira `.registros\servidor.err.log`, en la carpeta de la app.
-- **Un trabajo falla:** ábrelo, lee el registro y pulsa Repetir. Los pasos hechos no se repiten.
+- **Un trabajo falla:** la ficha de la pieza dice por qué. Pulsa Repetir o cambia de método. Los pasos hechos no se repiten.
+- **No encuentra Flick:** la carpeta que dice `negocio.yaml` no está. Ajustes → Conexiones dice cómo se arregla. Mientras, los vídeos de Forge salen con la voz de Windows.
+- **Estilos de Flick sin foto:** `npx tsx scripts/muestras-flick.ts` saca las que faltan. Tarda y carga el ordenador: mejor de noche. Hace falta Flick.
 - **Los agentes esperan:** Conexiones dice si hay que volver a entrar en Claude.
 - **Comprobarlo todo:** `npm run verificar`. Tarda unos minutos y no toca tus datos.

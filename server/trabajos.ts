@@ -24,8 +24,9 @@ const todos = new Map<string, Trabajo>();
 const ejecutores = new Map<string, Ejecutor>();
 const hijos = new Map<string, Set<ChildProcess>>();
 const alAcabar: ((t: Trabajo) => void)[] = [];
-/** Dos carriles: lo pesado, de uno en uno; los agentes, también, pero sin esperar a un render. */
-const carril = (t: Trabajo) => (t.tipo === "agente" ? "agentes" : "pesado");
+/** Lo pesado, de uno en uno. Los agentes, de dos en dos: así el revisor no espera a que acabe un guion largo de otra pieza. */
+const carriles = (t: Trabajo) => (t.tipo === "agente" ? ["agentes-1", "agentes-2"] : ["pesado"]);
+const carril = (t: Trabajo) => carriles(t).find((c) => !ocupado.has(c));
 const ocupado = new Map<string, string>();
 const alFallar: ((id: string) => void)[] = [];
 /** Un fallo descarta la última respuesta de Claude: al repetir se le vuelve a preguntar. */
@@ -122,8 +123,8 @@ export function resumenError(s: string) {
   return (util.at(-1) ?? l.at(-1) ?? "").slice(0, 400);
 }
 
-async function correr(t0: Trabajo) {
-  const id = t0.id, c = carril(t0); ocupado.set(c, id);
+async function correr(t0: Trabajo, c: string) {
+  const id = t0.id; ocupado.set(c, id);
   const acabar = (estado: EstadoTrabajo, extra: Partial<Trabajo> = {}) => { if (trabajo(id).estado !== "cancelado") salvar({ ...trabajo(id), ...extra, estado, terminado: estado === "en espera" ? "" : ahora() }); };
   salvar({ ...t0, estado: "en marcha", empezado: ahora(), error: "" });
   const ctx = contexto(id);
@@ -133,7 +134,7 @@ async function correr(t0: Trabajo) {
     acabar("terminado", { salidas });
   } catch (e) {
     if (e instanceof Espera) { ctx.log(`En espera: ${e.message}`); acabar("en espera", { motivoEspera: e.message, reintentarA: e.hasta.toISOString() }); }
-    else if (!(e instanceof Cancelado)) { ctx.log(`FALLO: ${(e as Error).message}`); for (const f of alFallar) f(id); acabar("fallido", { error: taparClaves((e as Error).message) }); }
+    else if (!(e instanceof Cancelado)) { ctx.log(`FALLO: ${(e as Error).message}`); for (const f of alFallar) f(id); acabar("fallido", { error: e instanceof TypeError ? "La respuesta ha llegado a medias o con otra forma. Repítelo." : taparClaves((e as Error).message) }); }
   } finally {
     hijos.delete(id); ocupado.delete(c);
     const t = trabajo(id);
@@ -143,7 +144,7 @@ async function correr(t0: Trabajo) {
 }
 function avanzar() {
   const cola = [...todos.values()].filter((t) => t.estado === "en cola").sort((a, b) => a.creado.localeCompare(b.creado));
-  for (const t of cola) if (!ocupado.has(carril(t))) void correr(t);
+  for (const t of cola) { const c = carril(t); if (c) void correr(t, c); }
 }
 function despertar() {
   const ya = Date.now(); let n = 0;

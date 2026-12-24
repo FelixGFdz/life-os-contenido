@@ -1,20 +1,21 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { TIPOS_ANGULO } from "../compartido/tipos.ts";
-import type { Agente, CampoFormulario, Decision, Formato, Grabacion, Guion, Idea, Propuesta, Proyecto, Recurso, Tarea, Trabajo } from "../compartido/tipos.ts";
+import type { Agente, CampoFormulario, Decision, Formato, FotoGuion, Grabacion, Guion, Idea, Pieza, Propuesta, Proyecto, Recurso, Tarea, Trabajo } from "../compartido/tipos.ts";
 import { FORMATOS, formato } from "../compartido/formatos.ts";
 import { N, R, RAIZ } from "./config.ts";
 import { detallePublico, rellenar, vetada, vetadasTexto } from "./negocio.ts";
-import { Malo, NoEsta, guardar, interpretar, leer, listar, nuevoId } from "./boveda.ts";
+import { Malo, NoEsta, existe, guardar, interpretar, leer, listar, nuevoId } from "./boveda.ts";
 import { encolar, registrar, trabajos, type Contexto } from "./trabajos.ts";
 import { pedirAClaude, type Encargo } from "./claude.ts";
 import { ahora, dia, diaSemana } from "./fechas.ts";
-import { cambiarPieza, cuerpoPropuesta, escribirEntrega, guardarPieza, pieza, piezas, serie, series } from "./series.ts";
+import { SUELTAS, cambiarPieza, conHito, cuerpoPropuesta, escribirEntrega, guardarPieza, pieza, piezas, serie, series } from "./series.ts";
 import { claveMomento, deClave, encajar, frasesDe, guardarGrabacion } from "./momentos.ts";
 import { guardarIdea, ideas, informe } from "./competencia.ts";
 import { angulosGanadores, resultados } from "./publicar.ts";
 import { marca, producir } from "./forge.ts";
 import { sesiones } from "./sesiones.ts";
+import { frasesDe as frasesGuion, plano } from "../compartido/guion.ts";
 import { embudo, objetivos, textoFoco, textoObjetivo } from "./embudo.ts";
 
 interface Ficha { nombre: string; modelo: string; papel: string; entrada: string; salida: string; grupo?: string }
@@ -49,10 +50,10 @@ registrar("a:investigador", async (c) => {
 });
 
 /* ── Guionista con el revisor: tres vueltas como mucho ── */
-const GUION = s({ titulo: T, ganchos: L(T, 3, 10), elegido: { type: "integer", minimum: 0, maximum: 9 }, cuerpo: L(s({ voz: T, pantalla: T, imagen: T }), 3, 30), cierre: T, textos: L(T, 1, 3), fuentes: L(T, 0, 10) });
+const GUION = s({ titulo: T, angulo: { type: "string", enum: [...TIPOS_ANGULO] }, ganchos: L(T, 3, 10), elegido: { type: "integer", minimum: 0, maximum: 9 }, cuerpo: L(s({ voz: T, pantalla: T, imagen: T }), 3, 30), cierre: T, textos: L(T, 1, 3), fuentes: L(T, 0, 10) });
 const NOTA = s({ nota: N100, veredicto: { type: "string", enum: ["APROBADA", "APROBADA CON ARREGLOS", "RECHAZADA"] }, fallos_duros: L(T), arreglos: L(T) });
 interface Nota { nota: number; veredicto: string; fallos_duros: string[]; arreglos: string[] }
-type Crudo = Pick<Guion, "titulo" | "ganchos" | "elegido" | "cuerpo" | "cierre" | "textos" | "fuentes">;
+type Crudo = { angulo?: string } & Pick<Guion, "titulo" | "ganchos" | "elegido" | "cuerpo" | "cierre" | "textos" | "fuentes">;
 export const textoGuion = (g: Crudo) => `# ${g.titulo}\n\n## Ganchos\n\n${g.ganchos.map((x, i) => `${i + 1}. ${x}${i === g.elegido ? " ← elegido" : ""}`).join("\n")}\n\n## Guion\n\n${g.cuerpo.map((p) => `- **Voz:** ${p.voz}\n  **Pantalla:** ${p.pantalla}\n  **Imagen:** ${p.imagen}`).join("\n")}\n\n## Cierre\n\n${g.cierre}\n\n## Textos del post\n\n${g.textos.map((x) => `- ${x}`).join("\n")}${g.fuentes.length ? `\n\n## Fuentes\n\n${g.fuentes.map((x) => `- ${x}`).join("\n")}` : ""}`;
 export const guardarGuion = (g: Guion) => guardar("guiones", g, `${textoGuion(g)}\n\n## Revisión\n\n${g.nota ? `${g.nota}/100 · ${g.veredicto}\n${g.arreglos.map((x) => `- ${x}`).join("\n")}` : "Sin revisar."}`);
 /** Lo que se puede comprobar sin opinar. */
@@ -67,29 +68,57 @@ export function comprobarGuion(g: Crudo): string[] {
 async function evaluar(c: Contexto, texto: string, vuelta = 0): Promise<Nota> {
   return pedir<Nota>(c, "revisor", `Revisa esta pieza${vuelta ? ` (vuelta ${vuelta})` : ""}. Es un guion sin montar: se hará con dibujo animado, voz y sonido.\n\n<pieza>\n${texto}\n</pieza>`, NOTA);
 }
+const peor = (n: Nota) => (n.fallos_duros.length ? n.nota - 100 : n.nota);
 registrar("a:guionista", async (c) => {
-  const d = c.t.datos, idea = d.idea ? leer<Idea>("ideas", String(d.idea)) : null, tema = String(d.tema ?? "").trim() || idea?.titulo || ""; if (!tema) throw new Malo("Di sobre qué va el guion o elige una idea");
-  const segundos = Math.min(180, Math.max(10, Number(d.segundos ?? 30)));
-  const base = `${publico()}\n\nTEMA: ${tema}\n${idea ? `Gancho de partida, solo como idea (reescríbelo si pasa de 10 palabras o pregunta): ${idea.gancho}\nMecanismo que funciona: ${idea.mecanismo}\nFuente: ${idea.fuente}\nNotas: ${idea.notas}\n` : ""}${d.nota ? `NOTA DE ${N.persona}: ${d.nota}\n` : ""}Duración: ${segundos} s, unas ${Math.round(segundos * 2.4)} palabras de voz.\n\nLa app rechaza el guion si el gancho elegido pasa de 10 palabras, lleva interrogación${vetadasTexto ? ` o usa ${vetadasTexto}` : ""}. La primera frase de voz es ese gancho.\n\nEn «ganchos» va solo la frase que se dice, sin recuento de palabras, notas ni explicaciones. Lo mismo en voz, pantalla y cierre.\n\nEscribe el guion con al menos 5 ganchos y di cuál eliges (posición desde 0). El vídeo se hará con dibujo animado y voz, sin grabar a nadie. «textos» son hasta tres versiones del texto del post.`;
-  let g: Crudo | null = null, n: Nota = { nota: 0, veredicto: "", fallos_duros: [], arreglos: [] }, vueltas = 0;
+  const d = c.t.datos, idea = d.idea ? leer<Idea>("ideas", String(d.idea)) : null, pz = c.t.pieza ? pieza(c.t.pieza) : null, previo = d.guion ? leer<Guion>("guiones", String(d.guion)) : null;
+  const tema = String(d.tema ?? "").trim() || idea?.titulo || previo?.titulo || pz?.tema || ""; if (!tema) throw new Malo("Di sobre qué va el guion o elige una idea");
+  const segundos = Math.min(180, Math.max(10, Number(d.segundos ?? pz?.segundos ?? 30))), fijo = pz && pz.serie !== SUELTAS ? pz.gancho : ""; // el gancho que la persona eligió en la semana no se toca
+  const pide = (Array.isArray(d.arreglos) ? d.arreglos.map(String) : []).filter(Boolean), nota = String(d.nota ?? "").trim();
+  const base = `${publico()}\n\nTEMA: ${tema}\n${pz?.encargo ? `ENCARGO DE ${N.persona}: ${pz.encargo}\n` : ""}${pz?.objetivo ? `${textoObjetivo(pz.objetivo)}\n` : ""}${idea ? `Gancho de partida, solo como idea (reescríbelo si pasa de 10 palabras o pregunta): ${idea.gancho}\nMecanismo que funciona: ${idea.mecanismo}\nFuente: ${idea.fuente}\nNotas: ${idea.notas}\n` : ""}${fijo ? `GANCHO ELEGIDO POR ${N.persona}, se usa tal cual y va el primero de la lista: ${fijo}\n` : ""}${pz?.angulo ? `Ángulo elegido: ${pz.angulo}\n` : ""}${nota && !previo ? `NOTA DE ${N.persona}: ${nota}\n` : ""}Duración: ${segundos} s, unas ${Math.round(segundos * 2.4)} palabras de voz.\n\nLa app rechaza el guion si el gancho elegido pasa de 10 palabras, lleva interrogación${vetadasTexto ? ` o usa ${vetadasTexto}` : ""}. La primera frase de voz es ese gancho.\n\nEn «ganchos» va solo la frase que se dice, sin recuento de palabras, notas ni explicaciones. Lo mismo en voz, pantalla y cierre.\n\nEscribe el guion con al menos 5 ganchos y di cuál eliges (posición desde 0). «angulo» es el tipo que más se parece, de la lista cerrada. El vídeo se hará con dibujo animado y voz, sin grabar a nadie. «textos» son hasta tres versiones del texto del post.`;
+  let g: Crudo | null = previo, n: Nota = { nota: previo?.nota ?? 0, veredicto: previo?.veredicto ?? "", fallos_duros: [], arreglos: pide }, vueltas = 0; let mejor: { g: Crudo; n: Nota } | null = null;
   for (let i = 0; i < 3; i++) {
-    g = await pedir<Crudo>(c, "guionista", g ? `${base}\n\nVERSIÓN ANTERIOR:\n${textoGuion(g)}\n\nEl revisor le ha puesto ${n.nota}/100. Reescríbela arreglando esto, sin perder lo que funciona:\n${[...n.fallos_duros, ...n.arreglos].map((x) => `- ${x}`).join("\n")}` : base, GUION); vueltas = i + 1;
-    const vale = g.ganchos.findIndex((x) => x.split(/\s+/).length <= 10 && !/[¿?]/.test(x) && !vetada(x)), el = g.ganchos[g.elegido] ?? "";
-    if (vale >= 0 && (el.split(/\s+/).length > 10 || /[¿?]/.test(el) || vetada(el))) { g = { ...g, elegido: vale }; c.log(`El gancho elegido no cumplía; se usa «${g.ganchos[vale]}»`); }
-    const duros = comprobarGuion(g); n = await evaluar(c, textoGuion(g), vueltas);
+    const orden = i === 0 && previo ? `${N.persona} ha leído esta versión y quiere que la cambies. ${nota ? `Lo que pide, y manda sobre todo lo demás: ${nota}\n` : ""}${pide.length ? `Arreglos del revisor que quiere aplicar:\n${pide.map((x) => `- ${x}`).join("\n")}\n` : ""}Lo que no se menciona se queda igual, palabra por palabra.` : `El revisor le ha puesto ${n.nota}/100. Reescríbela arreglando esto, sin perder lo que funciona${nota && previo ? ` ni lo que pidió ${N.persona} (${nota})` : ""}:\n${[...n.fallos_duros, ...n.arreglos].map((x) => `- ${x}`).join("\n")}`;
+    g = await pedir<Crudo>(c, "guionista", g ? `${base}\n\nVERSIÓN ANTERIOR:\n${textoGuion(g)}\n\n${orden}` : base, GUION); vueltas = i + 1;
+    if (fijo) { const k = g.ganchos.findIndex((x) => plano(x) === plano(fijo)); g = k >= 0 ? { ...g, elegido: k } : { ...g, ganchos: [fijo, ...g.ganchos].slice(0, 10), elegido: 0 }; }
+    else { const vale = g.ganchos.findIndex((x) => x.split(/\s+/).length <= 10 && !/[¿?]/.test(x) && !vetada(x)), el = g.ganchos[g.elegido] ?? "";
+      if (vale >= 0 && (el.split(/\s+/).length > 10 || /[¿?]/.test(el) || vetada(el))) { g = { ...g, elegido: vale }; c.log(`El gancho elegido no cumplía; se usa «${g.ganchos[vale]}»`); } }
+    const duros = comprobarGuion(g).filter((x) => !fijo || !/^El gancho/.test(x)); n = await evaluar(c, textoGuion(g), vueltas);
     n = { ...n, fallos_duros: [...duros, ...n.fallos_duros] }; c.log(`Vuelta ${vueltas}: ${n.nota}/100, ${n.veredicto}${duros.length ? ` · la app ha visto: ${duros.join("; ")}` : ""}`);
+    if (!mejor || peor(n) >= peor(mejor.n)) mejor = { g, n };
     if (!n.fallos_duros.length && n.nota >= 80) break;
   }
-  const bien = !n.fallos_duros.length, estado: Guion["estado"] = bien && n.nota >= 80 ? "aprobado" : bien && n.nota >= 65 ? "con arreglos" : "rechazado";
-  const x: Guion = { ...g!, id: nuevoId(g!.titulo), creado: ahora(), serie: idea?.serie ?? String(d.serie ?? ""), formato: `Reel de ${segundos} s`, origen: idea?.fuente || (idea ? `Idea: ${idea.titulo}` : "Encargo tuyo"), estado, nota: n.nota, veredicto: n.veredicto, arreglos: [...n.fallos_duros, ...n.arreglos], vueltas };
-  guardarGuion(x); if (idea) guardarIdea({ ...leer<Idea>("ideas", idea.id), estado: "usada" }); return [];
+  ({ g, n } = mejor!); // si la última vuelta salió peor, se queda la mejor
+  const { angulo, ...limpio } = g!, x: Guion = { ...limpio, id: previo?.id ?? nuevoId(g!.titulo), creado: previo?.creado ?? ahora(), serie: idea?.serie ?? previo?.serie ?? String(d.serie ?? ""), formato: `Reel de ${segundos} s`, origen: previo?.origen ?? (idea?.fuente || (idea ? `Idea: ${idea.titulo}` : "Encargo tuyo")), estado: estadoNota(n), nota: n.nota, veredicto: n.veredicto, arreglos: [...n.fallos_duros, ...n.arreglos], vueltas, ...(previo ? conPrevia(previo) : {}), pieza: pz?.id ?? previo?.pieza ?? "" };
+  guardarGuion(x); if (idea) guardarIdea({ ...leer<Idea>("ideas", idea.id), estado: "usada" });
+  if (pz) { const p = pieza(pz.id), h = x.ganchos[x.elegido]!; if (!p.externo && !["confirmada", "publicada"].includes(p.estado)) guardarPieza({ ...p, guion: x.id, guionVale: false, sinGuion: false, gancho: fijo || h, angulo: p.angulo || angulo || "", texto: p.texto.trim() ? p.texto : x.textos[0] ?? "" }); hermanas(pieza(pz.id), x); }
+  c.apuntar({ datos: { ...c.t.datos, guion: x.id, dejo: `Guion de ${x.cuerpo.length} frases, ${x.nota}/100 en ${vueltas} ${vueltas === 1 ? "vuelta" : "vueltas"}` } }); return [];
 });
+export const fotoGuion = (g: Guion): FotoGuion => ({ ganchos: g.ganchos, elegido: g.elegido, cuerpo: g.cuerpo, cierre: g.cierre, textos: g.textos, nota: g.nota, veredicto: g.veredicto, arreglos: g.arreglos, estado: g.estado });
+/** El guion que había pasa a las versiones de antes. Se guardan ocho. */
+export const conPrevia = (g: Guion) => ({ previas: [...(g.previas ?? []), fotoGuion(g)].slice(-8), rehacer: null });
+const estadoNota = (n: Nota): Guion["estado"] => (n.fallos_duros.length ? "rechazado" : n.nota >= 80 ? "aprobado" : n.nota >= 65 ? "con arreglos" : "rechazado");
+/** Las variantes B, C y D cuentan lo mismo con otro gancho: heredan el guion de la A y cada una cambia su primera frase. */
+export function hermanas(p: Pieza, g: Guion) {
+  if (p.serie === SUELTAS || p.variante !== "A" || !(p.guionVale || g.estado === "aprobado")) return; // un guion tumbado no se hereda
+  for (const h of serie(p.serie).piezas.filter((x) => x.codigo === p.codigo && x.id !== p.id && x.estado === "borrador" && !x.guion && !x.sinGuion)) {
+    const y: Guion = { ...g, id: nuevoId(h.gancho), titulo: `${g.titulo} · ${h.variante}`, ganchos: [h.gancho, ...g.ganchos.filter((k) => plano(k) !== plano(h.gancho))].slice(0, 10), elegido: 0, estado: "borrador", nota: 0, veredicto: "", arreglos: [], previas: [], rehacer: null, pieza: h.id };
+    y.cuerpo = frasesGuion({ ...y, cierre: "" }).map((f, i) => ({ ...(g.cuerpo[i] ?? {}), ...f })); guardarGuion(y); guardarPieza({ ...conHito(h, "Hereda el guion de la variante A, con su gancho", "La app"), guion: y.id, texto: h.texto.trim() ? h.texto : g.textos[0] ?? "" });
+  }
+}
 registrar("a:revisor", async (c) => {
   const id = String(c.t.datos.guion ?? ""), texto = id ? textoGuion(leer<Guion>("guiones", id)) : String(c.t.datos.texto ?? ""); if (!texto.trim()) throw new Malo("Pega un texto o elige un guion");
-  const n = await evaluar(c, texto); c.apuntar({ datos: { ...c.t.datos, nota: n } });
-  if (id) { const g = leer<Guion>("guiones", id); if (textoGuion(g) !== texto) { c.log("El guion ha cambiado mientras se revisaba: la nota no se le pone"); return []; } const duros = [...comprobarGuion(g), ...n.fallos_duros]; guardarGuion({ ...g, nota: n.nota, veredicto: n.veredicto, arreglos: [...duros, ...n.arreglos], estado: duros.length ? "rechazado" : n.nota >= 80 ? "aprobado" : n.nota >= 65 ? "con arreglos" : "rechazado" }); }
+  const n = await evaluar(c, texto); c.apuntar({ datos: { ...c.t.datos, nota: n, dejo: `${n.nota}/100, ${n.veredicto.toLowerCase()}` } });
+  if (id) { const g = leer<Guion>("guiones", id); if (textoGuion(g) !== texto) { c.log("El guion ha cambiado mientras se revisaba: la nota no se le pone"); return []; } const pz = c.t.pieza && existe("piezas", c.t.pieza) ? pieza(c.t.pieza) : null, duros = comprobarGuion(g).filter((x) => !pz || pz.serie === SUELTAS || !/^El gancho/.test(x)), t = { ...n, fallos_duros: [...duros, ...n.fallos_duros] }; guardarGuion({ ...g, nota: n.nota, veredicto: n.veredicto, arreglos: [...t.fallos_duros, ...n.arreglos], estado: estadoNota(t) }); if (pz) hermanas(pieza(pz.id), leer<Guion>("guiones", id)); }
   return [];
 });
+
+/* ── Texto del post ── */
+registrar("a:post", async (c) => {
+  const p = pieza(c.t.pieza), g = p.guion && existe("guiones", p.guion) ? leer<Guion>("guiones", p.guion) : null, nota = String(c.t.datos.nota ?? "").trim(), s0 = serie(p.serie);
+  const r = await pedir<{ textos: string[] }>(c, "guionista", `${publico()}\n\nEscribe tres versiones, distintas de verdad, del texto que acompaña a esta publicación en ${p.red}. De dos a cuatro frases y una sola petición. No repitas el gancho tal cual ni cuentes entero lo que ya se ve.\n\nPIEZA: ${p.formato === "carrusel" ? "carrusel" : "vídeo corto"}\nGancho: ${p.gancho}\nDe qué va: ${p.tema || p.gancho}\n${p.encargo ? `Encargo: ${p.encargo}\n` : ""}${g ? `Guion: ${frasesGuion(g).map((x) => x.voz).join(" ")}\n` : ""}${textoObjetivo(p.objetivo ?? "")}\n${s0.palabra ? `Palabra de la semana, solo si encaja: ${s0.palabra}\n` : ""}${p.texto.trim() ? `Texto que hay ahora, para no repetirlo: ${p.texto}\n` : ""}${nota ? `NOTA DE ${N.persona}, manda sobre lo demás: ${nota}\n` : ""}`, s({ textos: L(T, 3, 3) }));
+  const q = pieza(p.id); guardarPieza({ ...q, textos: [...r.textos, ...(q.textos ?? [])].slice(0, 6), texto: q.texto.trim() || q.externo || q.estado === "publicada" ? q.texto : r.textos[0]! }); c.apuntar({ datos: { ...c.t.datos, dejo: "Tres textos para el post" } }); return [];
+});
+export function escribirPost(id: string, nota: string): Trabajo { const p = pieza(id); if (p.externo || p.estado === "publicada") throw new Malo("Ya está en la red"); const ya = trabajos().find((t) => t.pieza === id && t.datos.agente === "post" && ["en cola", "en marcha", "en espera"].includes(t.estado)); return ya ?? encolar({ tipo: "agente", nombre: `Guionista: texto para «${p.gancho.slice(0, 50)}»`, ejecutor: "a:post", datos: { agente: "post", nota }, pieza: id }); }
 
 /* ── Momentos ── */
 registrar("a:momentos", async (c) => {
@@ -139,22 +168,27 @@ registrar("a:estratega", async (c) => {
   guardar("propuestas", p, cuerpoPropuesta(p)); c.apuntar({ datos: { ...c.t.datos, propuesta: p.id } }); return [];
 });
 
+/** Los colores y la letra que la persona eligió para toda la semana. */
+export function estiloSemana(serieId: string): string {
+  const e = listar<Propuesta>("propuestas").find((x) => x.eleccion?.serie === serieId), el = e?.estilos.find((x) => x.id === e.eleccion?.estilo);
+  return el ? `\n\nEstilo elegido por ${N.persona}: «${el.nombre}». Fondo ${el.fondo}, tinta ${el.tinta}, color de acento ${el.acento}, titulares en ${el.letra}. Estos colores mandan sobre los de la marca; el logo no cambia.` : "";
+}
 /* ── Productor ── */
 registrar("a:productor", async (c) => {
   const s0 = serie(String(c.t.datos.serie ?? "")), pend = s0.piezas.filter((p) => p.estado === "borrador" && (!c.t.datos.pieza || p.id === c.t.datos.pieza)); if (!pend.length) throw new Malo("No hay piezas en borrador en esa serie");
   const gratis = FORMATOS.filter((f) => f.pago === "nunca" && ["sin-cara", "carrusel", "presentacion"].includes(f.id)), prop = listar<Propuesta>("propuestas").find((x) => x.eleccion?.serie === s0.id);
   const r = await pedir<{ encargos: { pieza: string; formato: string; brief: string; texto: string; segundos: number }[] }>(c, "productor", `Serie «${s0.nombre}». Objetivo: ${s0.objetivo || "—"}. Palabra: ${s0.palabra || "ninguna"}.\nPiezas:\n${JSON.stringify(pend.map((p) => ({ pieza: p.id, codigo: p.codigo, variante: p.variante, formato: p.formato, gancho: p.gancho, angulo: p.angulo, nivel: p.nivel, objetivo: p.objetivo, notas: p.notas, momento: prop?.piezas.find((x) => x.codigo === p.codigo)?.momento || undefined })))}\n\nObjetivos: ${objetivos().map((o) => `${o.id} = ${textoObjetivo(o.id)}`).join("\n")}\nUna pieza de «alcance» no vende: pide guardar, seguir o contestar.\n\nFormatos de 0 €: ${JSON.stringify(gratis.map((f) => ({ id: f.id, que: f.descripcion })))}\nSi una pieza trae «momento», su formato es «editar-reel»: la app corta el clip y lo pule.\n\nUn encargo por pieza. «texto» es el texto de la publicación${s0.palabra ? "; solo la pieza de captación pide comentar la palabra" : ""}. «segundos» entre 20 y 45 (0 en carruseles).`, s({ encargos: L(s({ pieza: T, formato: { type: "string", enum: [...gratis.map((f) => f.id), "editar-reel"] }, brief: T, texto: T, segundos: { type: "number", minimum: 0, maximum: 60 } }), 1, 40) }));
-  const el = prop?.estilos.find((x) => x.id === prop.eleccion?.estilo), est = el ? `\n\nEstilo elegido por ${N.persona}: «${el.nombre}». Fondo ${el.fondo}, tinta ${el.tinta}, color de acento ${el.acento}, titulares en ${el.letra}. Estos colores mandan sobre los de la marca; el logo no cambia.` : "";
+  const est = estiloSemana(s0.id);
   let n = 0;
   for (const e of r.encargos) {
     if (!pend.some((x) => x.id === e.pieza)) continue; const p = pieza(e.pieza); if (p.estado !== "borrador") continue; // por si la has tocado mientras tanto
     const texto = p.texto.trim() ? p.texto : e.texto; const mom = prop?.piezas.find((x) => x.codigo === p.codigo)?.momento;
     if (p.formato === "carrusel" ? e.formato !== "carrusel" : e.formato === "carrusel") { c.log(`${p.codigo}: formato que no corresponde, se corrige`); e.formato = p.formato === "carrusel" ? "carrusel" : "sin-cara"; }
     if (mom) { const t = encolar({ tipo: "herramienta", nombre: `Cortar y pulir ${p.codigo} · ${p.variante}`, ejecutor: "clip-a-reel", datos: { momento: mom, gancho: p.gancho, pieza: p.id, nivel: p.nivel, brief: `${e.brief}\n\nGancho literal: ${p.gancho}\nTipo de ángulo: ${p.angulo}. Nivel de edición: ${p.nivel}.${est}` }, coste: "0 €" }); guardarPieza({ ...pieza(p.id), texto, estado: "en produccion", trabajo: t.id }); }
-    else { const t = producir(e.formato === "editar-reel" ? "sin-cara" : e.formato, { brief: `${e.brief}\n\nGancho literal: ${p.gancho}\nÁngulo: ${p.angulo}. Nivel de edición: ${p.nivel}.${est}`, segundos: String(e.segundos || 30), laminas: "6" }, { pieza: p.id, nombre: `${s0.nombre} ${p.codigo} ${p.variante}` }); guardarPieza({ ...pieza(p.id), texto, estado: "en produccion", trabajo: t.id }); }
+    else { const t = producir(e.formato === "editar-reel" ? "sin-cara" : e.formato, { brief: `${e.brief}\n\nGancho literal: ${p.gancho}\nÁngulo: ${p.angulo}. Nivel de edición: ${p.nivel}.${est}`, segundos: String(e.segundos || 30), laminas: "6", ...(p.guion && existe("guiones", p.guion) && p.formato !== "carrusel" ? { frases: frasesGuion(leer<Guion>("guiones", p.guion)) } : {}) }, { pieza: p.id, nombre: `${s0.nombre} ${p.codigo} ${p.variante}` }); guardarPieza({ ...pieza(p.id), texto, estado: "en produccion", trabajo: t.id }); }
     n++;
   }
-  escribirEntrega(s0.id); c.log(`${n} encargos en cola`); return [];
+  escribirEntrega(s0.id); c.apuntar({ datos: { ...c.t.datos, dejo: `${n} encargos para Forge` } }); c.log(`${n} encargos en cola`); return [];
 });
 
 /* ── Captador ── */
@@ -163,7 +197,7 @@ registrar("a:captador", async (c) => {
   const pal = String(c.t.datos.palabra ?? "").trim().toUpperCase(); if (!/^[A-ZÁÉÍÓÚÑ0-9]{3,16}$/.test(pal)) throw new Malo("La palabra tiene que ser una sola, de 3 a 16 letras");
   const sr = c.t.datos.serie ? serie(String(c.t.datos.serie)) : null;
   const r = await pedir<{ nombre: string; problema: string; contenido: string; mensajes: string[]; correos: { asunto: string; cuerpo: string }[] }>(c, "captador", `${publico()}\n\nPalabra de la semana: ${pal}\nQué se regala: ${String(c.t.datos.recurso ?? "").trim() || "Propón el recurso más útil para esa palabra."}\n${sr ? `Va con la serie «${sr.nombre}»: ${sr.piezas.map((p) => p.gancho).join(" / ")}\n` : ""}${c.t.datos.nota ? `NOTA DE ${N.persona}: ${c.t.datos.nota}\n` : ""}\nEscribe el recurso completo en Markdown, listo para usar; tres versiones del mensaje privado; y los cinco correos.`, s({ nombre: T, problema: T, contenido: T, mensajes: L(T, 2, 4), correos: L(s({ asunto: T, cuerpo: T }), 5, 5) }));
-  guardarRecurso({ ...r, id: nuevoId(pal), palabra: pal, estado: "borrador", creado: ahora(), semana: dia() }); return [];
+  const id = nuevoId(pal); guardarRecurso({ ...r, id, palabra: pal, estado: "borrador", creado: ahora(), semana: dia() }); c.apuntar({ datos: { ...c.t.datos, creado: id } }); return [];
 });
 
 /* ── Publicador ── */
@@ -216,8 +250,15 @@ export function agentes(): Agente[] {
   const dir = join(R.forge, ".claude", "agents"), forge: Agente[] = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith(".md")).map((f) => { const id = f.replace(/\.md$/, ""), [nombre, papel] = FORGE[id] ?? [id, "Agente de Forge."]; return { id: `forge-${id}`, nombre, papel, entrada: "Encargo de una pieza", salida: "Revisión para el director", grupo: "Forge" as const, lanzable: false, campos: [] }; }) : [];
   return [...nuestros, ...forge];
 }
-export function lanzar(id: string, datos: Record<string, unknown>): Trabajo {
-  const f = ficha(id); for (const k of CAMPOS[id] ?? []) if (k.obligatorio && !String(datos[k.id] ?? "").trim() && !(id === "guionista" && datos.idea) && !(id === "revisor" && datos.guion) && !(id === "multiplicador" && (datos.pieza || datos.guion || datos.idea)) && !(id === "secuenciador" && datos.secuencia)) throw new Malo(`Falta: ${k.etiqueta}`);
-  const de = String(datos.tema ?? datos.palabra ?? datos.que ?? "").slice(0, 50); return encolar({ tipo: "agente", nombre: de ? `${f.nombre}: ${de}` : f.nombre, ejecutor: `a:${id}`, datos: { ...datos, agente: id } });
+/** De qué va cada trabajo, para que la cola no enseñe cinco veces «el revisor, control de calidad». */
+function asunto(d: Record<string, unknown>): string {
+  const de = (c: "guiones" | "ideas" | "grabaciones" | "series" | "objetivos" | "secuencias", k: string, n: string) => { const id = String(d[k] ?? ""); try { return id ? String((leer<{ id: string }>(c, id) as unknown as Record<string, unknown>)[n] ?? "") : ""; } catch { return ""; } };
+  return (de("guiones", "guion", "titulo") || de("ideas", "idea", "titulo") || String(d.tema ?? "").trim() || String(d.palabra ?? "") || de("grabaciones", "grabacion", "nombre") || de("series", "serie", "nombre") || de("secuencias", "secuencia", "nombre") || String(d.que ?? "") || de("objetivos", "objetivo", "nombre")).split("\n")[0]!.slice(0, 60);
+}
+export function lanzar(id: string, datos: Record<string, unknown>, pz = ""): Trabajo {
+  const f = ficha(id); for (const k of CAMPOS[id] ?? []) if (k.obligatorio && !String(datos[k.id] ?? "").trim() && !(id === "guionista" && (datos.idea || datos.guion || pz)) && !(id === "revisor" && datos.guion) && !(id === "multiplicador" && (datos.pieza || datos.guion || datos.idea)) && !(id === "secuenciador" && datos.secuencia)) throw new Malo(`Falta: ${k.etiqueta}`);
+  const igual = trabajos().find((t) => ["en cola", "en marcha", "en espera"].includes(t.estado) && t.datos.agente === id && t.pieza === pz && [...new Set([...Object.keys(datos), ...Object.keys(t.datos)])].filter((k) => !["agente", "ejecutor"].includes(k)).every((k) => JSON.stringify(datos[k] ?? "") === JSON.stringify(t.datos[k] ?? ""))); if (igual) return igual; // un doble clic no lo lanza dos veces
+  if (id === "momentos") { const g = leer<Grabacion>("grabaciones", String(datos.grabacion)); if (g.transcripcion) guardarGrabacion({ ...g, estado: "analizando", error: "" }); }
+  const de = asunto(datos); return encolar({ tipo: "agente", nombre: de ? `${f.nombre}: ${de}` : f.nombre, ejecutor: `a:${id}`, datos: { ...datos, agente: id }, pieza: pz });
 }
 export { formato, diaSemana };

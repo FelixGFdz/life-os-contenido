@@ -1,16 +1,17 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, resolve, sep } from "node:path";
-import { formato } from "../compartido/formatos.ts";
+import { VOZ, formato, pide } from "../compartido/formatos.ts";
+import { paraVoz, type Frase } from "../compartido/guion.ts";
 import type { Trabajo } from "../compartido/tipos.ts";
 import { N, R, RAIZ } from "./config.ts";
 import { vetadasTexto } from "./negocio.ts";
-import { vozWindows } from "./voz.ts";
 import { Malo, NoEsta, slug } from "./boveda.ts";
 import { encolar, registrar, trabajo, trabajos, type Contexto } from "./trabajos.ts";
 import { piezas } from "./series.ts";
 import { pedirAClaude } from "./claude.ts";
 import { dia } from "./fechas.ts";
 import { rutaPermitida } from "./http.ts";
+import { vozWindows, type VozConTiempos } from "./voz.ts";
 
 const TSX = () => join(R.forge, "node_modules", "tsx", "dist", "cli.mjs");
 const HF = () => join(R.forge, "node_modules", "hyperframes", "bin", "hyperframes.mjs");
@@ -29,14 +30,17 @@ export function carpetaPieza(p: string) {
   return abs;
 }
 
-/** Voz de prueba gratuita, con el tiempo de cada palabra: la de Flick si lo tienes; si no, la de Windows. */
-export async function vozLocal(c: Contexto, dir: string, frases: string[], voz = "em_alex", grabada = "") {
+export const hayFlick = () => existsSync(join(R.flick, "env", "Scripts", "python.exe")) && existsSync(join(R.flick, "app", "lib", "voz.py"));
+/** Voz gratuita con el tiempo de cada palabra: la de Flick, la de Windows o una grabación tuya. Si Flick no está, no se para todo: se usa la de Windows y se dice: la de Flick si lo tienes; si no, la de Windows. */
+export async function vozLocal(c: Contexto, dir: string, frases: string[], voz = "em_alex", grabada = ""): Promise<VozConTiempos> {
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, "guion.json"), JSON.stringify({ idioma: "e", voz, velocidad: 1, frases: frases.map((texto) => ({ texto, clave: texto.split(/\s+/)[0]!.replace(/[^\p{L}\p{N}]/gu, "") })) }));
   if (!existsSync(join(R.flick, "app", "lib", "voz.py"))) return vozWindows(c, dir, frases, grabada);
+  const flick = hayFlick(); if (!flick && c.t.datos.voz !== VOZ.windows && !grabada) c.log(`No encuentro Flick en ${R.flick}: uso la voz de Windows.`);
+  if (!flick || (c.t.datos.voz === VOZ.windows && !grabada)) return vozWindows(c, dir, frases, grabada);
   await c.ejecutar(join(R.flick, "env", "Scripts", "python.exe"), ["-I", join(R.flick, "app", "lib", "voz.py"), dir, ...(grabada ? ["--wav", grabada] : [])], { cwd: dir, env: { FLICK_HOME: R.flick }, tope: 10 * 60_000 });
   const v = join(dir, "voz.json"); if (!existsSync(v)) throw new Error("La voz local no ha dejado el archivo de tiempos");
-  return lee<{ duracion: number; frases: { texto: string; ini: number; fin: number; palabras: { p: string; ini: number; fin: number }[] }[] }>(v);
+  return lee<VozConTiempos>(v);
 }
 
 const REGLAS = `Trabajas para ${N.nombre}${N.lugar ? ` (${N.lugar})` : ""}. Público: ${N.publico}. Tono: ${N.tono}
@@ -51,17 +55,28 @@ const encargoAutor = (c: Contexto, dir: string, que: string, leer: string[] = []
   prompt: `Carpeta de la pieza: ${dir}\nEstudio (solo lectura): ${R.forge}\n\n${que}\n\nAl terminar responde con una línea que diga qué archivos has dejado.`,
 });
 const rutaEstilo = (id: string) => { const f = [join(R.datos, "estilos", `${slug(id)}.json`), join(R.forge, "styles", `${slug(id)}.json`)].find(existsSync); if (!f) throw new Malo("Ese estilo no existe"); return f; };
-const brief = (t: Trabajo) => `ENCARGO:\n${String(t.datos.brief ?? "")}${t.datos.nota ? `\n\nNOTA DE ${N.persona}: ${String(t.datos.nota)}` : ""}${t.datos.estilo && t.datos.estilo !== "el de la marca" ? `\n\nEstilo de movimiento: lee y aplica ${rutaEstilo(String(t.datos.estilo))} (ritmo y transiciones, nunca colores ajenos).` : ""}`;
+/** El guion aprobado viaja entero dentro del trabajo: si luego se edita, este vídeo sigue siendo el que se pidió. */
+export const guionDe = (t: Trabajo) => (Array.isArray(t.datos.frases) && t.datos.frases.length ? (t.datos.frases as Frase[]) : null);
+export const enTexto = (fs: Frase[]) => fs.map((x, i) => `${i + 1}. VOZ: ${x.voz}${x.pantalla ? `\n   PANTALLA: ${x.pantalla}` : ""}${x.imagen ? `\n   IMAGEN: ${x.imagen}` : ""}`).join("\n");
+const brief = (t: Trabajo) => `ENCARGO:\n${String(t.datos.brief ?? "")}${guionDe(t) ? `\n\nGUION APROBADO POR ${N.persona}. Se dice tal cual, palabra por palabra y en este orden. No lo reescribas, no quites ni añadas frases:\n${enTexto(guionDe(t)!)}` : ""}${t.datos.nota ? `\n\nNOTA DE ${N.persona}: ${String(t.datos.nota)}` : ""}${t.datos.estilo && t.datos.estilo !== "el de la marca" ? `\n\nEstilo de movimiento: lee y aplica ${rutaEstilo(String(t.datos.estilo))} (ritmo y transiciones, nunca colores ajenos).` : ""}`;
 
+/** Lo que hay que arreglar, sin los avisos informativos de Forge: son muchos y dejaban los errores fuera del recorte. */
+export const soloErrores = (salida: string) => { const out: string[] = []; let fuera = false; for (const l of salida.split(/\r?\n/)) { if (/^\s*ℹ/.test(l)) { fuera = true; continue; } if (fuera && /^\s+(Fix|Try):?\s/.test(l)) continue; fuera = false; out.push(l); } return out.join("\n"); };
+/** Si solo quedan textos que se pisan, los segundos en que pasa. Vacío si hay algo que impide hacer el vídeo. */
+export function detallesQueQuedan(salida: string): number[] {
+  const seg: number[] = []; let parte = ""; for (const l of salida.split(/\r?\n/)) { const t = /^(Lint|Runtime|Layout|Motion|Contrast|Snapshots)\s*$/.exec(l.trim()); if (t) { parte = t[1]!; continue; } if (!/^\s*✗/.test(l)) continue; const m = /t=([\d.]+)/.exec(l); if (parte === "Contrast") continue; if (parte !== "Layout" || !m || !/content_overlap|text_occluded/.test(l)) return []; seg.push(Number(m[1])); }
+  return seg.length <= 6 ? [...new Set(seg)] : [];
+}
 /** Lanza un paso y, si falla por lo que escribió el autor, le devuelve el error para que lo arregle. Dos arreglos como mucho. */
-async function conArreglo(c: Contexto, dir: string, paso: () => Promise<unknown>, queArreglar: string) {
+async function conArreglo(c: Contexto, dir: string, paso: () => Promise<unknown>, queArreglar: string, sigueIgual: (salida: string) => boolean = () => false) {
   for (let i = 0; ; i++) {
     try { return await paso(); }
     catch (e) {
       const salida = (e as { salida?: string }).salida;
+      if (salida && i >= 2 && c.t.estado !== "cancelado" && sigueIgual(salida)) return;
       if (!salida || i >= 2 || c.t.estado === "cancelado") throw e;
       c.log(`Arreglo ${i + 1} de 2`);
-      await encargoAutor(c, dir, `${queArreglar}\nLa comprobación ha fallado (intento ${i + 1}). Corrige la causa en los archivos y no quites la comprobación. Salida:\n\n${salida.slice(-6000)}`);
+      await encargoAutor(c, dir, `${queArreglar}\nLa comprobación ha fallado (intento ${i + 1}). Corrige la causa en los archivos y no quites la comprobación. Solo impide seguir lo marcado con ✗. Salida:\n\n${soloErrores(salida).slice(-9000)}`);
     }
   }
 }
@@ -91,11 +106,14 @@ const juez = async (c: Contexto, dir: string) => { try { await canal(c, "judge.t
 async function composicion(c: Contexto, dir: string, o: { ancho: number; alto: number; nombre: string; guia: string }) {
   const t = c.t, g = join(dir, "GUION.json"), idx = join(dir, "index.html"), segundos = Number(t.datos.segundos ?? 30);
   mkdirSync(join(dir, "assets"), { recursive: true });
+  const hecho = guionDe(t);
+  if (!existsSync(g) && hecho) { writeFileSync(g, JSON.stringify({ titulo: String(t.datos.titulo ?? hecho[0]!.voz), frases: hecho.map((x) => ({ ...x, voz: paraVoz(x.voz) })) }, null, 1)); c.log(`Uso el guion aprobado: ${hecho.length} frases, sin cambiar una palabra.`); }
   if (!existsSync(g)) await encargoAutor(c, dir, `${brief(t)}\n\nEscribe GUION.json con esta forma: {"titulo": string, "frases": [{"voz": string, "pantalla": string, "imagen": string}]}.\nUnas ${Math.round(segundos * 2.4)} palabras de voz en total (${segundos} s). Frases cortas. La primera es el gancho: 10 palabras o menos y sin interrogante. La respuesta al gancho no aparece antes de la mitad. «pantalla» resume sin repetir la voz. «imagen» describe qué se dibuja y qué se mueve.\nEscribe los números con letras en «voz».`);
   const guion = lee<{ titulo: string; frases: { voz: string; pantalla: string; imagen: string }[] }>(g);
   if (!guion.frases?.length) throw new Error("El guion no tiene frases");
   if (!existsSync(join(dir, "assets", "voz.wav"))) {
-    let grabada = "";
+    let grabada = t.datos.voz === VOZ.mia ? rutaPermitida(String(t.datos.audio ?? "")) : "";
+    if (grabada) { const w = join(dir, "assets", "mi-voz.wav"); await c.ejecutar("ffmpeg", ["-y", "-v", "error", "-i", grabada, "-vn", "-ac", "1", "-ar", "48000", w]); grabada = w; }
     if (t.datos.voz === "la de Forge") {
       const texto = join(dir, "voz.txt"); writeFileSync(texto, guion.frases.map((f) => f.voz).join(" "));
       await canal(c, "lanzamiento.ts", ["voice", "--project", dir, "--file", texto], t); grabada = join(dir, "assets", "vo.wav");
@@ -115,7 +133,10 @@ async function composicion(c: Contexto, dir: string, o: { ancho: number; alto: n
 - Los cambios de escena se solapan: en ningún instante queda el cuadro vacío, negro o solo con el título. La primera imagen ya tiene dibujo en el segundo 0.
 - Dibujos en SVG propios de la escena. Nada de rectángulos con texto como única imagen. Sin fotos ajenas.\n- La letra de la marca con su @font-face; nada de letra del sistema.\n- La última escena se mantiene hasta el final: sin negro.`;
   if (!existsSync(idx)) await encargoAutor(c, dir, `${brief(t)}\n\n${pide}`);
-  await conArreglo(c, dir, comprobar, pide);
+  await conArreglo(c, dir, comprobar, pide, (salida) => {
+    const xs = detallesQueQuedan(salida); if (!xs.length) return false; const donde = xs.map((x) => `${Math.floor(x)} s`).join(", ");
+    c.apuntar({ datos: { ...c.t.datos, dejo: `Vídeo hecho. Mira el segundo ${donde}: puede haber un texto que pise a otro` } }); c.log(`Sigo adelante: solo quedan textos que se pisan en ${donde}.`); return true;
+  });
   const mp4 = join(dir, `${o.nombre}.mp4`);
   if (!existsSync(mp4) || statSync(mp4).mtimeMs < statSync(idx).mtimeMs) await hf(c, dir, ["render", "--workers", "2", "-q", "high", "-o", mp4]);
   mkdirSync(join(dir, "final"), { recursive: true }); copyFileSync(mp4, join(dir, "final", `${o.nombre}.mp4`));
@@ -240,7 +261,8 @@ export async function portadaDe(c: Contexto, video: string): Promise<string> {
 }
 export function producir(id: string, datos: Record<string, unknown>, o: { confirmado?: boolean; pieza?: string; nombre?: string; carpeta?: string } = {}) {
   const f = formato(id); if (!f) throw new NoEsta("Ese formato no existe");
-  for (const k of f.campos) if (k.obligatorio && !String(datos[k.id] ?? "").trim()) throw new Malo(`Falta: ${k.etiqueta}`);
+  for (const k of f.campos) if (k.obligatorio && pide(k, datos) && !(k.id === "brief" && Array.isArray(datos.frases) && datos.frases.length) && !String(datos[k.id] ?? "").trim()) throw new Malo(`Falta: ${k.etiqueta}`);
+  for (const k of f.campos) if (k.tipo === "archivo" && pide(k, datos) && datos[k.id] && !/^https:\/\//.test(String(datos[k.id]))) rutaPermitida(String(datos[k.id])); // mejor ahora que a mitad del trabajo
   for (const k of f.campos) if (k.tipo === "opcion" && datos[k.id] && !k.opciones!.includes(String(datos[k.id])) && !(k.id === "estilo" && rutaEstilo(String(datos[k.id])))) throw new Malo(`Opción no válida en ${k.etiqueta}`);
   const conVoz = datos.voz === "la de Forge" && f.campos.some((c) => c.id === "voz"), dePago = f.pago === "siempre" || conVoz; // la voz de Forge gasta créditos de ElevenLabs
   if (dePago && !o.confirmado) throw new Malo("Este trabajo puede gastar dinero o créditos. Falta tu confirmación.");
@@ -269,12 +291,12 @@ registrar("correccion", async (c) => {
   if (!laminas(d)) await juez(c, d);
   return salidasDe(d);
 });
-export function corregir(id: string, nota: string) {
+export function corregir(id: string, nota: string, deQuien = "") {
   const t = trabajo(id); if (!nota.trim()) throw new Malo("Escribe qué hay que cambiar");
   if (t.tipo !== "forge" || t.estado !== "terminado") throw new Malo("Solo se corrige una pieza terminada");
   if (piezas().some((p) => (p.id === t.pieza || p.archivo.startsWith(t.carpeta + sep)) && (p.externo || ["confirmada", "publicada"].includes(p.estado)))) throw new Malo("Esa pieza ya está confirmada o programada. Quita la confirmación antes de corregirla.");
   if (trabajos().some((x) => x.carpeta === t.carpeta && ["en cola", "en marcha", "en espera"].includes(x.estado))) throw new Malo("Ya hay un trabajo en marcha con esta pieza");
-  return encolar({ tipo: "forge", nombre: `Corrección: ${t.nombre}`.slice(0, 90), ejecutor: "correccion", carpeta: t.carpeta, pieza: t.pieza, datos: { formato: t.datos.formato, nota, de: id } });
+  return encolar({ tipo: "forge", nombre: `Corrección: ${t.nombre}`.slice(0, 90), ejecutor: "correccion", carpeta: t.carpeta, pieza: t.pieza || deQuien, datos: { formato: t.datos.formato, nota, de: id } });
 }
 
 export function estilos() {

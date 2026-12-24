@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { CuentaRival, Franja, Idea, InformeRivales, PiezaRival } from "../compartido/tipos.ts";
 import { R } from "./config.ts";
@@ -45,8 +45,13 @@ const HORAS = ["00-06", "06-09", "09-12", "12-15", "15-18", "18-21", "21-24"];
 const tramo = (h: number) => HORAS.find((f) => { const [a, b] = f.split("-").map(Number); return h >= a! && h < b!; })!;
 const LARGOS = ["hasta 15 s", "15-30 s", "30-60 s", "60-90 s", "más de 90 s"];
 const largo = (s: number) => (s <= 15 ? LARGOS[0]! : s <= 30 ? LARGOS[1]! : s <= 60 ? LARGOS[2]! : s <= 90 ? LARGOS[3]! : LARGOS[4]!);
+let hecho: { clave: string; d: InformeRivales } | null = null;
+/** Son megas de datos: solo se rehace cuando cambia una lectura o una cuenta. */
 export function informe(): InformeRivales {
-  const cs = cuentas(), ps = cs.filter((c) => c.activa).flatMap(leerPiezas), con = ps.filter((p) => p.publicada);
+  const cs = cuentas(), clave = JSON.stringify(cs.map((c) => [c, existsSync(archivo(c.id)) ? statSync(archivo(c.id)).mtimeMs : 0])); if (hecho?.clave !== clave) hecho = { clave, d: calcular(cs) }; return hecho.d;
+}
+function calcular(cs: CuentaRival[]): InformeRivales {
+  const ps = cs.filter((c) => c.activa).flatMap(leerPiezas), con = ps.filter((p) => p.publicada);
   return {
     leido: cs.map((c) => c.leida).filter(Boolean).sort().at(0) ?? "", cuentas: cs, total: ps.length, minimo: MINIMO, destacadas: ps.filter((p) => p.destaca).sort((a, b) => b.veces - a.veces).slice(0, 60),
     dias: franjas(con, (p) => DIAS[diaSemana(new Date(p.publicada))]!, DIAS), horas: franjas(con, (p) => tramo(horaDe(new Date(p.publicada))), HORAS), duraciones: franjas(ps.filter((p) => p.duracion > 0), (p) => largo(p.duracion), LARGOS),

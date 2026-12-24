@@ -2,9 +2,9 @@ import { existsSync, readdirSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import type { AnguloGanador, Pieza, Resultados } from "../compartido/tipos.ts";
 import { Malo } from "./boveda.ts";
-import { ahora, instanteMadrid } from "./fechas.ts";
+import { ahora, dia, instanteMadrid } from "./fechas.ts";
 import { FalloRed, SinConectar } from "./conectores/red.ts";
-import { guardarPieza, huellaDe, pieza, piezas, series } from "./series.ts";
+import { conHito, guardarPieza, huellaDe, pieza, piezas, series } from "./series.ts";
 import { mediana } from "./competencia.ts";
 import * as zernio from "./conectores/zernio.ts";
 import * as up from "./conectores/uploadpost.ts";
@@ -17,7 +17,7 @@ export function archivosDe(p: Pieza) {
   const d = dirname(p.archivo); return readdirSync(d).filter((f) => /^slide-\d+\.png$/i.test(f)).sort((a, b) => a.localeCompare(b, "en", { numeric: true })).map((f) => join(d, f));
 }
 const enCurso = new Set<string>();
-/** Único sitio que programa de verdad. Exige pieza confirmada y el sí expreso de Félix en la app. */
+/** Único sitio que programa de verdad. Exige pieza confirmada y el sí expreso de la persona en la app. */
 export async function programar(id: string, confirmo: boolean): Promise<Pieza> {
   if (confirmo !== true) throw new Malo("Falta tu confirmación para programarla");
   if (enCurso.has(id)) throw new Malo("Ya se está programando");
@@ -40,13 +40,27 @@ export async function programar(id: string, confirmo: boolean): Promise<Pieza> {
   } finally { enCurso.delete(id); }
 }
 
-/** Lo que solo Félix puede saber mirando la red. */
+/** Lo que solo la persona puede saber mirando la red. */
 export function resolver(id: string, que: string): Pieza {
   const p = pieza(id); if (!p.externo || p.estado !== "confirmada") throw new Malo("Esa pieza no está programada"); if (enCurso.has(id)) throw new Malo("Se está programando ahora mismo");
   if (que === "no-esta") return guardarPieza({ ...p, externo: "", estado: "aprobada" });
   if (que === "si-esta" && p.externo.startsWith("dudoso:")) return guardarPieza({ ...p, externo: `${p.externo.slice(7)}:sin-id` });
   if (que === "ha-salido") { if (Date.parse(instanteMadrid(p.fecha, p.hora)) > Date.now()) throw new Malo("Todavía no es su hora"); return guardarPieza({ ...p, estado: "publicada", publicadaEn: instanteMadrid(p.fecha, p.hora) }); }
   throw new Malo("No entiendo esa respuesta");
+}
+/** Publicada por la persona con el móvil o desde la web de la red: también cuenta, y no hace falta ningún servicio. */
+export function publicadaAMano(id: string, d: { fecha: string; hora: string; enlace: string }): Pieza {
+  const p = pieza(id), otra = p.estado === "publicada" && p.externo.startsWith("a-mano:"); if (p.externo && !otra && !p.externo.startsWith("dudoso:")) throw new Malo("Está programada en la red: di allí si ha salido"); if (!otra && !["aprobada", "confirmada"].includes(p.estado)) throw new Malo("Apruébala antes de darla por publicada");
+  if (d.enlace && !/^https:\/\//.test(d.enlace)) throw new Malo("El enlace empieza por https://"); const f = d.fecha || dia(), h = d.hora || p.hora || "12:00"; if (!/^\d{4}-\d{2}-\d{2}$/.test(f) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(h)) throw new Malo("Fecha u hora no válidas"); if (f > dia()) throw new Malo("Esa fecha todavía no ha llegado");
+  return guardarPieza({ ...conHito(p, otra ? "Corriges el día o el enlace" : `La publicas tú en ${p.red}`), estado: "publicada", fecha: f, hora: h, publicadaEn: instanteMadrid(f, h), externo: `a-mano:${d.enlace}`, destino: p.destino === "sin destino" ? "feed" : p.destino });
+}
+/** «Me he equivocado»: vuelve a estar aprobada. Las cifras apuntadas se conservan por si se marca otra vez. */
+export function despublicar(id: string): Pieza { const p = pieza(id); if (p.estado !== "publicada" || !p.externo.startsWith("a-mano:")) throw new Malo("Solo se deshace lo que marcaste tú"); return guardarPieza({ ...conHito(p, "Dices que no está publicada"), estado: "aprobada", externo: "", publicadaEn: "" }); }
+/** Las cifras que ves en la app de la red, apuntadas a mano. Sirven igual para saber qué repetir. */
+export function metricasAMano(id: string, d: Record<string, unknown>): Pieza {
+  const p = pieza(id); if (p.estado !== "publicada") throw new Malo("Todavía no está publicada"); const m: NonNullable<Pieza["metricas"]> = { leido: ahora() };
+  for (const k of ["alcance", "reproducciones", "megusta", "comentarios", "compartidos", "guardados", "seguidores"] as const) { if (d[k] === "" || d[k] === undefined || d[k] === null) continue; const n = Number(d[k]); if (!Number.isInteger(n) || n < 0) throw new Malo("Pon números enteros"); m[k] = n; }
+  if (Object.keys(m).length < 2) throw new Malo("Apunta al menos una cifra"); return guardarPieza({ ...p, metricas: m });
 }
 let memoria = { cuando: 0, aviso: "" };
 /** Lee métricas como mucho cada 15 minutos. */
@@ -87,10 +101,10 @@ export async function resultados(f: { serie?: string; destino?: string; formato?
   const suma = (de: (p: Pieza) => number | undefined) => { const v = vis.map(de).filter((x): x is number => x !== undefined); return { valor: v.length ? v.reduce((a, b) => a + b, 0) : null, dato: `${v.length} de ${vis.length} publicaciones con dato` }; };
   const conectado = zernio.conectado(), destinadas = deSerie.filter((p) => ["confirmada", "publicada"].includes(p.estado)), vinculadas = destinadas.filter((p) => p.externo);
   const viejas = pub.filter((p) => lecturaVieja(p)).length, sinDato = pub.filter((p) => p.externo && !p.metricas).length;
-  const avisos = [aviso, viejas ? `Hay ${viejas} lecturas anteriores; no se usan para recomendar.` : "", sinDato ? `${sinDato} publicaciones están pendientes de su primera lectura.` : "", !conectado ? "Zernio no está conectado, así que no hay métricas. No se enseña ninguna cifra de ejemplo." : ""].filter(Boolean);
+  const avisos = [aviso, viejas ? `${viejas === 1 ? "Hay 1 lectura" : `Hay ${viejas} lecturas`} de hace más de tres días; no se usan para recomendar.` : "", sinDato ? `${sinDato === 1 ? "1 publicación está pendiente" : `${sinDato} publicaciones están pendientes`} de sus primeras cifras.` : "", !conectado ? "Zernio no está conectado: las cifras no se leen solas. Puedes apuntarlas a mano en la ficha de cada pieza publicada." : ""].filter(Boolean);
   return {
     leido: vis.map((p) => p.metricas?.leido ?? "").sort().at(-1) || (conectado ? ahora() : ""), avisos, conectado, regla: REGLA,
-    cobertura: `Cobertura de la serie: ${vinculadas.length} variantes vinculadas de ${destinadas.length} destinadas a publicar; ${destinadas.length - vinculadas.length} sin vínculo. Las alternativas se conservan en Biblioteca. En este filtro: ${vis.filter((p) => p.metricas).length} con métricas de ${vis.length}.`,
+    cobertura: `Cobertura: ${vinculadas.length} de ${destinadas.length} piezas confirmadas o publicadas están ya en la red. En este filtro, ${vis.filter((p) => p.metricas).length} de ${vis.length} tienen cifras.`,
     tarjetas: [
       { id: "alcance", nombre: "Alcance acumulado", nota: "Suma por pieza; personas sin deduplicar", ...suma((p) => p.metricas?.alcance) },
       { id: "vistas", nombre: "Reproducciones / vistas", nota: "Incluye repeticiones", ...suma((p) => p.metricas?.reproducciones) },

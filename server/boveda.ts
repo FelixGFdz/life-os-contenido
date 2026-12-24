@@ -24,7 +24,7 @@ export function escribirAtomico(destino: string, texto: string) {
   }
 }
 
-/** Lo que Félix escriba bajo «## Mis notas» se conserva siempre; el resto del cuerpo lo rehace la app. */
+/** Lo que la persona escriba bajo «## Mis notas» se conserva siempre; el resto del cuerpo lo rehace la app. */
 const MIAS = "\n## Mis notas\n";
 /** Una nota de Obsidian: cabecera YAML con los datos y un cuerpo legible. La cabecera es la que manda. */
 export function guardar<T extends { id: string }>(c: Coleccion, datos: T, cuerpo = ""): T {

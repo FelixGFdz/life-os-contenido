@@ -4,6 +4,13 @@ $raiz = Split-Path $PSScriptRoot -Parent
 $url = 'http://127.0.0.1:4700'
 function Probar { try { (Invoke-WebRequest "$url/api/salud" -UseBasicParsing -TimeoutSec 2).StatusCode -eq 200 } catch { $false } }
 function Avisar($t) { Add-Type -AssemblyName PresentationFramework; [System.Windows.MessageBox]::Show($t, 'Life OS') | Out-Null }
+# Si se ha actualizado desde que arrancó y no está trabajando, se reinicia sola.
+if (Probar) {
+  try {
+    $e = Invoke-RestMethod "$url/api/salud" -TimeoutSec 5
+    if ($e.app -eq 'life-os' -and $e.nueva -and -not $e.ocupada -and $e.pid) { Stop-Process -Id $e.pid -Confirm:$false; for ($i = 0; $i -lt 20 -and (Probar); $i++) { Start-Sleep -Milliseconds 300 } }
+  } catch { }
+}
 if (-not (Probar)) {
   $env:Path = [Environment]::GetEnvironmentVariable('Path', 'User') + ';' + [Environment]::GetEnvironmentVariable('Path', 'Machine')
   $node = (Get-Command node -ErrorAction SilentlyContinue).Source

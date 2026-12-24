@@ -4,7 +4,16 @@ App para llevar el contenido de tu negocio desde tu ordenador: ideas, guiones, v
 
 Hecha por Félix García para la comunidad de Imperio Agéntico, a partir del esquema de Life OS que enseña Carlos Domínguez.
 
-> **Primera versión, sin soporte garantizado.** La uso en Windows 11. No está probada en Mac ni en Linux. La conexión con Zernio, Upload-Post y MailerLite está escrita, pero todavía no se ha probado con cuentas reales.
+> **Segunda versión (2026-12-24), sin soporte garantizado.** La uso en Windows 11. No está probada en Mac ni en Linux. La conexión con Zernio, Upload-Post y MailerLite está escrita, pero todavía no se ha probado con cuentas reales.
+
+## Cómo se trabaja: el Taller
+
+Cada pieza tiene una sola ficha y va por siete pasos: idea, guion, nota del revisor, método, vídeo, revisión y publicar. La ficha dice quién la tiene, qué recibió y qué te toca a ti.
+
+- **Eliges cómo se hace cada una:** animación con tu marca, un estilo de Flick, diapositivas, tu grabación editada, vídeo con IA de pago o un archivo que ya tengas. Ves el coste y el tiempo antes de empezar.
+- **El guion que apruebas llega tal cual** a la animación y a Flick, palabra por palabra.
+- **Puedes cambiar de opinión:** otro método, otro gancho o volver a una versión anterior, sin empezar de cero.
+- **Lo gastado y lo publicado, siempre con tu permiso.** Sin cuentas conectadas también acabas: la publicas con el móvil y apuntas las cifras.
 
 ## Qué necesitas
 
@@ -75,6 +84,24 @@ para rellenar negocio.yaml y publico.md. No me pidas claves por el chat.
 7. Dentro de la app, entra en **Conexiones** para ver qué falta y en **Embudo → Objetivos y foco** para poner lo que vendes. Los objetivos que trae son de ejemplo.
 
 Cómo se usa cada semana: [GUIA.md](GUIA.md).
+
+## Actualizarla
+
+Tu configuración, tus notas y tus claves no se tocan. Con git, dentro de la carpeta:
+
+```powershell
+git pull; npm install; npm run build
+```
+
+Después, abre la app con el icono: se reinicia sola si hay versión nueva.
+
+Si la descargaste en ZIP, descomprime la nueva en otra carpeta, copia a ella `negocio.yaml`, `publico.md`, `.env` y `boveda/`, y repite los pasos 2, 5 y 6 de la instalación.
+
+Con Flick instalado, esto saca una foto de cada estilo para elegir viendo. Tarda: mejor de noche.
+
+```powershell
+npx tsx scripts/muestras-flick.ts
+```
 
 ## Hacerla tuya
 

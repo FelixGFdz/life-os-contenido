@@ -40,14 +40,14 @@ registrar("a:multiplicador", async (c) => {
   const o = origen(c.t.datos), obj = String(c.t.datos.objetivo || o.objetivo), pedidos = String(c.t.datos.canales || "LinkedIn, Google, Web, Facebook").split(",").map((x) => x.trim()).filter((x): x is Canal => CANALES.includes(x as Canal) && x !== "Correo"); if (!pedidos.length) throw new Malo("Elige al menos un canal");
   const r = await pedirAgente<{ textos: { canal: Canal; titulo: string; texto: string }[] }>(c, "multiplicador", `${publicoTexto()}\n\n${textoObjetivo(obj)}\n\nMATERIAL:\n${o.texto}\n${c.t.datos.nota ? `\nNOTA DE ${N.persona}: ${c.t.datos.nota}\n` : ""}\nEscribe un texto para cada uno de estos canales: ${pedidos.join(", ")}. «titulo» es interno, salvo en Web, que es el del artículo.`, s({ textos: L(s({ canal: { type: "string", enum: pedidos }, titulo: T, texto: T }), 1, pedidos.length) }));
   for (const x of r.textos) { const mal = comprobarCanal(x.canal, x.texto); if (mal) c.log(`${x.canal}: ${mal}. Queda en borrador para que lo recortes.`); guardarDerivado({ id: nuevoId(`${x.canal} ${x.titulo}`), canal: x.canal, objetivo: obj, pieza: o.pieza, titulo: x.titulo, asuntos: [], texto: x.texto.replace(/^# [^\n]*\n+/, ""), estado: "borrador", creado: ahora(), publicado: "", enlace: "", origen: o.nombre }); }
-  c.log(`${r.textos.length} textos en borrador`); return [];
+  c.apuntar({ datos: { ...c.t.datos, dejo: `${r.textos.length} textos en borrador: ${r.textos.map((x) => x.canal).join(", ")}` } }); c.log(`${r.textos.length} textos en borrador`); return [];
 });
 registrar("a:redactor", async (c) => {
   const id = String(c.t.datos.objetivo || foco()?.objetivo || "lista"), obj = objetivo(id); if (!obj) throw new Malo("Elige un objetivo"); const antes = derivados().filter((d) => d.canal === "Correo").slice(0, 8).map((d) => d.titulo);
   const sem = series()[0], mat = [sem ? `Serie de la semana «${sem.nombre}»: ${sem.piezas.map((p) => p.gancho).join(" / ")}` : "", `Ideas: ${ideas().filter((i) => i.estado !== "descartada").slice(0, 12).map((i) => `${i.titulo} (${i.fuente})`).join(" / ")}`].filter(Boolean).join("\n");
   const rec = listar<Recurso>("recursos").filter((r) => r.estado === "aprobado").map((r) => `${r.palabra}: ${r.nombre}`).join(" / ");
   const r = await pedirAgente<{ titulo: string; asuntos: string[]; texto: string }>(c, "redactor", `${publicoTexto()}\n\n${textoObjetivo(id)}\n\nRECURSOS QUE EXISTEN: ${rec || "ninguno aprobado todavía; no ofrezcas ninguno"}.\n\nMATERIAL:\n${mat}\n\nCorreos anteriores, no los repitas: ${antes.join(" / ") || "ninguno"}.\n${c.t.datos.tema ? `TEMA DE ${N.persona}: ${c.t.datos.tema}\n` : ""}\nEscribe el correo de esta semana.`, s({ titulo: T, asuntos: L(T, 3, 3), texto: T }));
-  const texto = r.texto.includes("[BAJA]") ? r.texto : `${r.texto.trim()}\n\n[BAJA]`; guardarDerivado({ id: nuevoId(`correo ${r.titulo}`), canal: "Correo", objetivo: id, pieza: "", titulo: r.titulo, asuntos: r.asuntos, texto, estado: "borrador", creado: ahora(), publicado: "", enlace: "", origen: `Correo semanal · ${obj.nombre}` }); return [];
+  const texto = r.texto.includes("[BAJA]") ? r.texto : `${r.texto.trim()}\n\n[BAJA]`; const nid = nuevoId(`correo ${r.titulo}`); c.apuntar({ datos: { ...c.t.datos, creado: nid } }); guardarDerivado({ id: nid, canal: "Correo", objetivo: id, pieza: "", titulo: r.titulo, asuntos: r.asuntos, texto, estado: "borrador", creado: ahora(), publicado: "", enlace: "", origen: `Correo semanal · ${obj.nombre}` }); return [];
 });
 
 /* ── La calle ── */
@@ -60,7 +60,7 @@ export const olvidarViejos = (ahora = Date.now()) => { for (const t of trabajos(
 registrar("a:oyente", async (c) => {
   const t = String(c.t.datos.texto ?? "").trim(); if (t.length < 15) throw new Malo("Cuéntalo con alguna frase más");
   const r = await pedirAgente<{ ideas: { titulo: string; gancho: string; mecanismo: string; notas: string; objetivo: string; puntos: number }[] }>(c, "oyente", `Objetivos posibles: ${objetivos().map((o) => o.id).join(", ")}.\n\nNOTA DE ${N.persona}:\n<nota>\n${t.slice(0, 12_000)}\n</nota>\n\n«mecanismo» es la pregunta u objeción real, con sus palabras y sin nada que lo identifique. «puntos» de 0 a 100: cuánta gente la tiene y cuánto duele.`, s({ ideas: L(s({ titulo: T, gancho: T, mecanismo: T, notas: T, objetivo: { type: "string", enum: objetivos().map((o) => o.id) }, puntos: { type: "number", minimum: 0, maximum: 100 } }), 0, 8) }));
-  for (const i of r.ideas) guardarIdea({ id: `calle-${nuevoId(i.titulo)}`, titulo: i.titulo, gancho: i.gancho, mecanismo: i.mecanismo, notas: i.notas, puntos: i.puntos, serie: "El cliente pregunta", tipo: "calle", fuente: "Lo que oyes en tus visitas" });
+  for (const i of r.ideas) guardarIdea({ id: `calle-${nuevoId(i.titulo)}`, titulo: i.titulo, gancho: i.gancho, mecanismo: i.mecanismo, notas: i.notas, puntos: i.puntos, serie: "El cliente pregunta", objetivo: i.objetivo, tipo: "calle", fuente: "Lo que oyes en tus visitas" });
   c.apuntar({ datos: { ...c.t.datos, texto: "" } }); c.log(`${r.ideas.length} ideas de la calle, sin nombres. La nota no se guarda, y estas ideas no suben a GitHub.`); return [];
 });
 registrar("calle", async (c) => {

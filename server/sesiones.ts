@@ -13,7 +13,7 @@ export function sesionesClaude(dir = join(R.claude, "sessions")): Sesion[] {
     if (!f.endsWith(".json")) continue;
     try {
       const s = JSON.parse(readFileSync(join(dir, f), "utf8")) as { pid: number; sessionId: string; cwd: string; name?: string; status?: string; waitingFor?: string; statusUpdatedAt?: number; startedAt?: number; kind?: string };
-      if ((s.kind && s.kind !== "interactive") || propia(s.cwd ?? "")) continue; // los agentes de la app no son sesiones de Félix
+      if ((s.kind && s.kind !== "interactive") || propia(s.cwd ?? "")) continue; // los agentes de la app no son sesiones de la persona
       if (!s.pid || !vivo(s.pid) || (s.startedAt ?? 0) < arranque - 60_000) continue; // un número de proceso reutilizado no resucita una sesión vieja
       const cuando = s.statusUpdatedAt ?? s.startedAt ?? 0, estado: Sesion["estado"] = s.status === "waiting" ? "te espera" : s.status === "busy" ? "trabajando" : s.status === "idle" ? "lista" : "sin señal";
       out.push({ id: s.sessionId, herramienta: "Claude", nombre: s.name || (s.cwd ?? "").split(/[\\/]/).at(-1) || "Sin nombre", carpeta: s.cwd ?? "", estado, desde: cuando ? new Date(cuando).toISOString() : "", motivo: estado === "te espera" ? String(s.waitingFor ?? "Espera tu respuesta") : estado === "lista" ? "Ha terminado su turno" : "" });
@@ -43,4 +43,6 @@ export function sesionesCodex(dir = join(R.codex, "sessions"), dias = 7): Sesion
   return out.sort((a, b) => b.desde.localeCompare(a.desde)).slice(0, 25);
 }
 const peso = { "te espera": 0, trabajando: 1, lista: 2, "sin señal": 3, terminada: 4 } as const;
-export const sesiones = () => [...sesionesClaude(), ...sesionesCodex()].sort((a, b) => peso[a.estado] - peso[b.estado] || b.desde.localeCompare(a.desde));
+let leido: { cuando: number; d: Sesion[] } | null = null;
+/** Se leen cada cinco segundos como mucho: Hoy se refresca a menudo y no hace falta más. */
+export const sesiones = () => { if (!leido || Date.now() - leido.cuando > 5000) leido = { cuando: Date.now(), d: [...sesionesClaude(), ...sesionesCodex()].sort((a, b) => peso[a.estado] - peso[b.estado] || b.desde.localeCompare(a.desde)) }; return leido.d; };
